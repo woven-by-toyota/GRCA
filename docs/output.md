@@ -37,9 +37,9 @@ benchmark/
 │   │   ├── batch_0/
 │   │   │   ├── results_run0_batch0.csv ← per-backend perf averages
 │   │   │   ├── results_run0_batch0.png ← per-batch bar chart
-│   │   │   ├── runtime_info_grca-cuda.txt    ← per-backend run info (VRAM, BAT/RTIC counters, …)
-│   │   │   ├── perf_GRCA_cuda_<ts>.csv       ← perf_<label>_<YYYYMMDD_HHMMSS>.csv
-│   │   │   └── hit_view_grca-cuda_GRCA_cuda_<ts>.csv   ← hit_view_<backend>_<label>_<ts>.csv
+│   │   │   ├── runtime_info_irca-cuda.txt    ← per-backend run info (VRAM, BAT/RTIC counters, …)
+│   │   │   ├── perf_IRCA_cuda_<ts>.csv       ← perf_<label>_<YYYYMMDD_HHMMSS>.csv
+│   │   │   └── hit_view_irca-cuda_IRCA_cuda_<ts>.csv   ← hit_view_<backend>_<label>_<ts>.csv
 │   │   └── batch_1/ ...
 │   └── run_1/ ...
 ├── YYYYMMDD_HHMMSS-<user>-<host>-[scene0]VokseliaSpawn-[dyn1]10_dyn_mesh-[robot1]max_rays_4_robot/   ← next session ...
@@ -82,8 +82,8 @@ Columns follow the same order as the per-frame perf CSV.
 | Column | Description |
 |--------|-------------|
 | `run`, `batch` | Run and batch indices (`-1` when the plotter aggregates rows in memory) |
-| `backend` | Detailed backend label (e.g. `GRCA_cpu_vec8`, `GRCA_cuda`, `Optix_rb`, `Optix_crti_rb`, `Optix_cmp_rf`, `Embree_vec1_pr10`, `TinyBVH_cpu_rb`, `TinyBVH_gpu_pr4`, `Hybrid_cpu_Embree_vec16_rf_GRCA_vec16`, `Hybrid_gpu_Optix_rf_GRCA_cuda`) |
-| `api_label` | Simple API name used in session charts (`GRCA_cpu`, `GRCA_cuda`, `Optix`, `Optix_crti`, `Embree`, `TinyBVH_cpu`, `TinyBVH_gpu`, `Hybrid_cpu`, `Hybrid_gpu`) |
+| `backend` | Detailed backend label (e.g. `IRCA_cpu_vec8`, `IRCA_cuda`, `Optix_rb`, `Optix_crti_rb`, `Optix_cmp_rf`, `Embree_vec1_pr10`, `TinyBVH_cpu_rb`, `TinyBVH_gpu_pr4`, `Hybrid_cpu_Embree_vec16_rf_IRCA_vec16`, `Hybrid_gpu_Optix_rf_IRCA_cuda`) |
+| `api_label` | Simple API name used in session charts (`IRCA_cpu`, `IRCA_cuda`, `Optix`, `Optix_crti`, `Embree`, `TinyBVH_cpu`, `TinyBVH_gpu`, `Hybrid_cpu`, `Hybrid_gpu`) |
 | `perf_frames` | Frames recorded (summed when the plotter aggregates rows) |
 | `lidar_sim_rate` | Simulation tick rate (Hz) |
 | `avg_lidar_sim_cpu_ms` | Avg lidar simulation CPU time |
@@ -122,18 +122,18 @@ After every batch, a summary is printed to stderr:
   CPU  (avg total, lower is better)
   Backend            Total(ms)  LidarSim(ms)  Trace(ms)
   -------            ---------  ------------  ---------
-  1. GRCA_cuda            105.680        75.240     43.118
+  1. IRCA_cuda            105.680        75.240     43.118
   2. Optix_rb            121.430        89.310     51.220
 
   GPU  (avg total, lower is better)
   ...
 
   Hit Distance Check  (tol=0.001  min-match=95%)
-  hit_dist_GRCA_cuda   vs  hit_dist_Optix_rb          MATCH     col1=97.40%(max=9.80e+02)
+  hit_dist_IRCA_cuda   vs  hit_dist_Optix_rb          MATCH     col1=97.40%(max=9.80e+02)
   1/1 pairs match  (tol=0.001  min-match=95%)
 
   Pose Check  (tol=0.001  min-match=95%)
-  pose_GRCA_cuda   vs  pose_Optix_rb            MATCH     all=100.00%
+  pose_IRCA_cuda   vs  pose_Optix_rb            MATCH     all=100.00%
   1/1 pairs match  (tol=0.001  min-match=95%)
   --------------------------------------------------------
 ```

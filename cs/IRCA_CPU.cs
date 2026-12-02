@@ -35,7 +35,7 @@ using UnityEngine.InputSystem;
 // }
 
 
-public class GRCA_CPU : MonoBehaviour {
+public class IRCA_CPU : MonoBehaviour {
   public float HAngleMin;
   public float HAngleMax;
   public uint HNumSamples;
@@ -80,7 +80,7 @@ public class GRCA_CPU : MonoBehaviour {
   };
 
   public Triangle BuildTriangle(Vector3 v0, Vector3 v1, Vector3 v2) {
-    var tri = new GRCA_CPU.Triangle();
+    var tri = new IRCA_CPU.Triangle();
     tri.Vertices[0] = v0; tri.Vertices[1] = v1; tri.Vertices[2] = v2;
     tri.Edge1  = v1 - v0;
     tri.Edge2  = v2 - v0;
@@ -137,7 +137,7 @@ public class GRCA_CPU : MonoBehaviour {
     var triCount = 0;
 
     triCount = 0;
-    //GRCA test (Press 'G' key in Game view)
+    //IRCA test (Press 'G' key in Game view)
     if (keyboard != null && keyboard.gKey.wasPressedThisFrame) {
       ResetOutput();
       System.Diagnostics.Stopwatch sw = new System.Diagnostics.Stopwatch();
@@ -167,12 +167,12 @@ public class GRCA_CPU : MonoBehaviour {
           Vector3 v0 = x.transform.TransformPoint(verts[tris[i]]);
           Vector3 v1 = x.transform.TransformPoint(verts[tris[i + 1]]);
           Vector3 v2 = x.transform.TransformPoint(verts[tris[i + 2]]);
-          GRCA(v0, v1, v2);
+          IRCA(v0, v1, v2);
         }
       }
       sw.Stop();
-      Debug.LogError($"GRCA Done! Processed: {_allMeshRenderers.Count} renderers, {triCount} triangles, {_totalSampleCount} rays in {sw.ElapsedMilliseconds} ms.");
-      WriteHitsCSV(Path.Combine(Application.dataPath, "hits_grca.csv"));
+      Debug.LogError($"IRCA Done! Processed: {_allMeshRenderers.Count} renderers, {triCount} triangles, {_totalSampleCount} rays in {sw.ElapsedMilliseconds} ms.");
+      WriteHitsCSV(Path.Combine(Application.dataPath, "hits_irca.csv"));
     }
 
     //Show hitpoints (Press 'H' key in Game view)
@@ -250,7 +250,7 @@ public class GRCA_CPU : MonoBehaviour {
     return Mathf.Sqrt(minDistSq);
   }
             
-  public bool GRCA_Early_T_Filter(Triangle tri, out float closestVertDist) {
+  public bool IRCA_Early_T_Filter(Triangle tri, out float closestVertDist) {
     closestVertDist = float.MaxValue;
     //reject triangles that are on the triangle plane
     if (IsPointOnPlane(transform.position, tri.Center, tri.Normal))                   { return false; }
@@ -285,7 +285,7 @@ public class GRCA_CPU : MonoBehaviour {
   }
 
   // Old: in float halfAngleRad — boundary check was Mathf.Abs(halfAngleRad - PI/2) <= _epsilon, cosTheta = Mathf.Cos(halfAngleRad)
-  bool GRCA_Fast_GACPT_IntersectionCheck(in bool isFlipped, in bool isTriIntersectConeDir, in Vector3 apex, in Vector3 direction, in float cosHalfAngle, in Triangle tri, in float[] signdDist, in float[] signdDistAngle, float closestVertDist) {
+  bool IRCA_Fast_GACPT_IntersectionCheck(in bool isFlipped, in bool isTriIntersectConeDir, in Vector3 apex, in Vector3 direction, in float cosHalfAngle, in Triangle tri, in float[] signdDist, in float[] signdDistAngle, float closestVertDist) {
     if (Mathf.Abs(cosHalfAngle) <= _epsilon) {
       // Perform intersection with the plane (cone surface becomes a plane)
       // Determine which edges intersect the plane
@@ -354,7 +354,7 @@ public class GRCA_CPU : MonoBehaviour {
   }
 
   // Old: in float halfAngleRad — boundary check was Mathf.Abs(halfAngleRad - PI/2) <= _epsilon, cosTheta = Mathf.Cos(halfAngleRad)
-  bool GRCA_GACP_T_IntersectionCheck(in bool isFlipped, in bool isTriIntersectConeDir, in Vector3 apex, in Vector3 direction, in float cosHalfAngle, in Triangle tri, in float[] signdDist, in float[] signdDistAngle, float closestVertDist, out Vector3[] resultPoints, out int count, out bool isCheckAll) {
+  bool IRCA_GACP_T_IntersectionCheck(in bool isFlipped, in bool isTriIntersectConeDir, in Vector3 apex, in Vector3 direction, in float cosHalfAngle, in Triangle tri, in float[] signdDist, in float[] signdDistAngle, float closestVertDist, out Vector3[] resultPoints, out int count, out bool isCheckAll) {
     count = 0;
     isCheckAll = false;
     resultPoints = new Vector3[_maxIntersections];
@@ -452,7 +452,7 @@ public class GRCA_CPU : MonoBehaviour {
     return false;
   }
 
-  public void GRCA_CSpan_Predict(bool isBehindCone, bool isBehindConeFlipped, bool isTriIntersectConeDir, bool isTriIntersectConeDirFlipped, Triangle tri, float[] signdDist, float[] signdDistAngle, float closestVertDist, ref uint fromChannelId, ref uint toChannelId) {
+  public void IRCA_CSpan_Predict(bool isBehindCone, bool isBehindConeFlipped, bool isTriIntersectConeDir, bool isTriIntersectConeDirFlipped, Triangle tri, float[] signdDist, float[] signdDistAngle, float closestVertDist, ref uint fromChannelId, ref uint toChannelId) {
     fromChannelId = VNumSamples; // Invalid
     toChannelId = 0;             // Invalid
     uint estimFromChannelId = 0, estimToChannelId = VNumSamples - 1;
@@ -475,9 +475,9 @@ public class GRCA_CPU : MonoBehaviour {
       //Debug.LogWarning("isIntersecting");
     }
 
-    uint id0 = GRCA_AngularChannelIndexing(signdDistAngle[0]);
-    uint id1 = GRCA_AngularChannelIndexing(signdDistAngle[1]);
-    uint id2 = GRCA_AngularChannelIndexing(signdDistAngle[2]);
+    uint id0 = IRCA_AngularChannelIndexing(signdDistAngle[0]);
+    uint id1 = IRCA_AngularChannelIndexing(signdDistAngle[1]);
+    uint id2 = IRCA_AngularChannelIndexing(signdDistAngle[2]);
     var closestCenterVId = (uint)Mathf.CeilToInt(0.5f * (Math.Max(id0, Math.Max(id1, id2)) + Math.Min(id0, Math.Min(id1, id2))));
     closestCenterVId = (uint)Mathf.Min(estimToChannelId, closestCenterVId);
 
@@ -498,7 +498,7 @@ public class GRCA_CPU : MonoBehaviour {
       var coneDir = isFlipped ? -transform.up : transform.up;
       bool isMirrored = isFlipped ? isBehindConeFlipped : isBehindCone;
       bool isIntersect = isFlipped ? isTriIntersectConeDirFlipped : isTriIntersectConeDir;
-      if (!isMirrored && GRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, transform.position, coneDir, cosHalf, tri, signdDist, signdDistAngle, closestVertDist)) {
+      if (!isMirrored && IRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, transform.position, coneDir, cosHalf, tri, signdDist, signdDistAngle, closestVertDist)) {
         fromChannelId = (uint)mid;
         high = mid - 1;
       } else {
@@ -517,7 +517,7 @@ public class GRCA_CPU : MonoBehaviour {
       var coneDir = isFlipped ? -transform.up : transform.up;
       bool isMirrored = isFlipped ? isBehindConeFlipped : isBehindCone;
       bool isIntersect = isFlipped ? isTriIntersectConeDirFlipped : isTriIntersectConeDir;
-      if (!isMirrored && GRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, transform.position, coneDir, cosHalf, tri, signdDist, signdDistAngle, closestVertDist)) {
+      if (!isMirrored && IRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, transform.position, coneDir, cosHalf, tri, signdDist, signdDistAngle, closestVertDist)) {
         toChannelId = (uint)mid;
         low = mid + 1;
       } else {
@@ -526,12 +526,12 @@ public class GRCA_CPU : MonoBehaviour {
     }
   }
 
-  // Old: float halfAngleRad — passed through to GRCA_GACP_T_IntersectionCheck
-  public bool GRCA_RSpan_Predict(bool isAllClockWise, bool isFlipped, bool isIntersect, uint channelId, Vector3 apex, Vector3 direction, float cosHalfAngle, Triangle tri, float distCenterNormal, in float[] signdDist, float[] signdDistAngle, float closestVertDist, out uint fromSweepId, out uint sweepDiff, out bool isClockWise) {
+  // Old: float halfAngleRad — passed through to IRCA_GACP_T_IntersectionCheck
+  public bool IRCA_RSpan_Predict(bool isAllClockWise, bool isFlipped, bool isIntersect, uint channelId, Vector3 apex, Vector3 direction, float cosHalfAngle, Triangle tri, float distCenterNormal, in float[] signdDist, float[] signdDistAngle, float closestVertDist, out uint fromSweepId, out uint sweepDiff, out bool isClockWise) {
     fromSweepId = 0;
     sweepDiff = 0;
     isClockWise = true;
-    if (!GRCA_GACP_T_IntersectionCheck(isFlipped, isIntersect, apex, direction, cosHalfAngle, tri, signdDist, signdDistAngle, closestVertDist, out Vector3[] intersectionPoints, out int count, out bool isCheckAll)) {
+    if (!IRCA_GACP_T_IntersectionCheck(isFlipped, isIntersect, apex, direction, cosHalfAngle, tri, signdDist, signdDistAngle, closestVertDist, out Vector3[] intersectionPoints, out int count, out bool isCheckAll)) {
       if (isCheckAll) {
         fromSweepId = 0;
         sweepDiff = HNumSamples;
@@ -552,8 +552,8 @@ public class GRCA_CPU : MonoBehaviour {
       return false;
     }
 
-    GRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, intersectionPoints[0], out uint closestRayId0);
-    GRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, intersectionPoints[1], out uint closestRayId1);
+    IRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, intersectionPoints[0], out uint closestRayId0);
+    IRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, intersectionPoints[1], out uint closestRayId1);
 
     fromSweepId = Math.Min(closestRayId0, closestRayId1);
     uint toSweepId = Math.Max(closestRayId0, closestRayId1);
@@ -615,12 +615,12 @@ public class GRCA_CPU : MonoBehaviour {
 
   // Takes pre-computed sine of elevation angle (signdDistAngle component).
   // Old: Vector3 direction = (checkPos - planePos).normalized; float angle = Mathf.Asin(Vector3.Dot(direction, up));
-  private uint GRCA_AngularChannelIndexing(float sa) {
+  private uint IRCA_AngularChannelIndexing(float sa) {
     float angle = Mathf.Asin(sa);
     return Math.Clamp((uint)Mathf.RoundToInt((angle - VAngleMin) / _vAngleIncrement), 0, VNumSamples - 1);
   }
 
-  private void GRCA_AngularSweepIndexing(in float startAngle, in float angularStep, in uint numSamples, in Vector3 planePos, in Vector3 right, in Vector3 forward, in Vector3 up, in Vector3 checkPos, out uint closestRayId) {
+  private void IRCA_AngularSweepIndexing(in float startAngle, in float angularStep, in uint numSamples, in Vector3 planePos, in Vector3 right, in Vector3 forward, in Vector3 up, in Vector3 checkPos, out uint closestRayId) {
     // Original (for math reference):
     // Vector3 direction = (checkPos - planePos).normalized;
     // Vector3 horizontalDir = (direction - Vector3.Dot(direction, up) * up).normalized;
@@ -653,7 +653,7 @@ public class GRCA_CPU : MonoBehaviour {
     }
   }
 
-  public void GRCA_Fast_RSpan_Predict(Triangle tri, Vector3[] originToVert, out bool isAllClockWise, out uint estimFromSweepId, out uint estimSweepDiff) {
+  public void IRCA_Fast_RSpan_Predict(Triangle tri, Vector3[] originToVert, out bool isAllClockWise, out uint estimFromSweepId, out uint estimSweepDiff) {
     estimFromSweepId = 0;
     estimSweepDiff   = (uint)SatMaxSweepDiff; // default = MAX_PREPROCESS_SWEEP_COUNT (force BAT if not all-CW)
     bool isCCWPossible = HAngleMax - HAngleMin > Mathf.PI;
@@ -683,9 +683,9 @@ public class GRCA_CPU : MonoBehaviour {
     }
     if (!isAllClockWise) { return; } // estimSweepDiff stays at SatMaxSweepDiff → forces BAT
     // Vertex-based horizontal sweep extent
-    GRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, tri.Vertices[0], out uint hId0);
-    GRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, tri.Vertices[1], out uint hId1);
-    GRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, tri.Vertices[2], out uint hId2);
+    IRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, tri.Vertices[0], out uint hId0);
+    IRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, tri.Vertices[1], out uint hId1);
+    IRCA_AngularSweepIndexing(HAngleMin, _hAngleIncrement, HNumSamples, transform.position, transform.right, transform.forward, transform.up, tri.Vertices[2], out uint hId2);
     estimFromSweepId  = Math.Min(hId0, Math.Min(hId1, hId2));
     uint estimToSweepId = Math.Max(hId0, Math.Max(hId1, hId2));
     estimSweepDiff    = GetAngularRayDiff(estimFromSweepId, estimToSweepId, HNumSamples, true);
@@ -722,10 +722,10 @@ public class GRCA_CPU : MonoBehaviour {
     return tmpflt > _epsilon ? tmpflt : float.MaxValue;
   }
 
-  private void GRCA(Vector3 v0, Vector3 v1, Vector3 v2) {
+  private void IRCA(Vector3 v0, Vector3 v1, Vector3 v2) {
     Triangle tri = BuildTriangle(v0, v1, v2);
     var toCenter = tri.Center - transform.position;
-    if (!GRCA_Early_T_Filter(tri, out float closestVertDist)) { return; }
+    if (!IRCA_Early_T_Filter(tri, out float closestVertDist)) { return; }
 
     Vector3[] originToVert = new Vector3[3]{tri.Vertices[0] - transform.position
                               , tri.Vertices[1] - transform.position
@@ -747,7 +747,7 @@ public class GRCA_CPU : MonoBehaviour {
 
     uint fromChannelId = 0, toChannelId = 0;
     if (VNumSamples > 1) {
-      GRCA_CSpan_Predict(isBehindCone, isBehindConeFlipped, isTriIntersectConeDir, isTriIntersectConeDirFlipped, tri, signdDist, signdDistAngle, closestVertDist, ref fromChannelId, ref toChannelId);
+      IRCA_CSpan_Predict(isBehindCone, isBehindConeFlipped, isTriIntersectConeDir, isTriIntersectConeDirFlipped, tri, signdDist, signdDistAngle, closestVertDist, ref fromChannelId, ref toChannelId);
       if (fromChannelId > toChannelId || fromChannelId == VNumSamples) {
         // Debug.LogError("Can't find channel span!");
         return; // No valid range found
@@ -755,8 +755,8 @@ public class GRCA_CPU : MonoBehaviour {
     }
     //Debug.LogWarning($"fromChannelId: {fromChannelId}, toChannelId: {toChannelId}, channelDiff: {toChannelId - fromChannelId}");
 
-    // ── SAT / BAT classification (matches GPU GRCA_Early_Pass_Core) ──
-    GRCA_Fast_RSpan_Predict(tri, originToVert, out bool isAllClockWise, out uint estimFromSweepId, out uint estimSweepDiff);
+    // ── SAT / BAT classification (matches GPU IRCA_Early_Pass_Core) ──
+    IRCA_Fast_RSpan_Predict(tri, originToVert, out bool isAllClockWise, out uint estimFromSweepId, out uint estimSweepDiff);
     uint channelDiff = toChannelId - fromChannelId;
     bool isSAT = isAllClockWise && channelDiff < SatMaxChannelDiff && estimSweepDiff < SatMaxSweepDiff;
 
@@ -786,7 +786,7 @@ public class GRCA_CPU : MonoBehaviour {
         bool isMirrored = isFlipped ? isBehindConeFlipped : isBehindCone;
         bool isIntersect = isFlipped ? isTriIntersectConeDirFlipped : isTriIntersectConeDir;
         if (isMirrored) { continue; }
-        if (GRCA_RSpan_Predict(isAllClockWise, isFlipped, isIntersect, channelId, transform.position, dir, cosHalf, tri, distCenterNormal, signdDist, signdDistAngle, closestVertDist, out uint fromSweepId, out uint sweepDiff, out bool isClockWise)) {
+        if (IRCA_RSpan_Predict(isAllClockWise, isFlipped, isIntersect, channelId, transform.position, dir, cosHalf, tri, distCenterNormal, signdDist, signdDistAngle, closestVertDist, out uint fromSweepId, out uint sweepDiff, out bool isClockWise)) {
           for (uint i = 0; i <= sweepDiff; ++i) {
             var rayId = GetNextClosestRayId(fromSweepId, i, HNumSamples, isClockWise);
             // // partial occlusion using closest vertex distance heuristic

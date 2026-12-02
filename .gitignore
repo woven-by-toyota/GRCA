@@ -6,9 +6,9 @@ benchmark/*
 !benchmark/plot_results.py
 
 # Old per-subdirectory build artifacts (pre-CMake)
-cpp/grca_cpu
+cpp/irca_cpu
 cpp/compare_csv
-cuda/grca_cuda
+cuda/irca_cuda
 optix_cuda/optix
 optix_cuda/optix_device.ptx
 

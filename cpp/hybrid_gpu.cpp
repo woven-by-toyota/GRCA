@@ -1,5 +1,5 @@
 // =============================================================================
-// hybrid_gpu.cpp  –  Hybrid GPU backend: OptiX (static) + GRCA-CUDA (dynamic)
+// hybrid_gpu.cpp  –  Hybrid GPU backend: OptiX (static) + IRCA-CUDA (dynamic)
 //
 // Strategy
 // --------
@@ -9,15 +9,15 @@
 //                       and the per-frame refit is a near-zero-cost no-op (vertices
 //                       never change).  This gives the best static AS quality
 //                       while avoiding any per-frame rebuild overhead.
-//   Dynamic geometry → GRCA-CUDA two-pass angular filter on GPU.  Only the
-//                       dynamic triangle slice is forwarded to GRCA each frame.
+//   Dynamic geometry → IRCA-CUDA two-pass angular filter on GPU.  Only the
+//                       dynamic triangle slice is forwarded to IRCA each frame.
 //   Merge            → Per-ray take the closer of the two hit distances.
 //                       Done on the CPU after both readbacks complete.
 // =============================================================================
 
 #include "hybrid_gpu.h"
 #include "../optix_cuda/optix.h"
-#include "../cuda/grca_cuda.h"
+#include "../cuda/irca_cuda.h"
 
 #include <algorithm>
 #include <cassert>
@@ -37,9 +37,9 @@ static double elapsed_ms(clk::time_point a, clk::time_point b) {
 
 struct HybridGpuState {
     OptixState* optix         = nullptr;
-    CudaState*  grca           = nullptr;
+    CudaState*  irca           = nullptr;
     std::vector<Tri3> static_tris;    // permanent copy – passed to OptiX every frame
-    std::vector<Tri3> dyn_init_tris;  // dynamic tris at init – used to size GRCA-CUDA buffers
+    std::vector<Tri3> dyn_init_tris;  // dynamic tris at init – used to size IRCA-CUDA buffers
     std::vector<Tri3> dyn_slice;      // reused per-frame buffer for dynamic tris
     size_t            staticTriCount  = 0;
     RunConfig         cfg_static;     // OptiX config with rebuild_after_frames = -1 (pure refit)
@@ -83,15 +83,15 @@ HybridGpuState* init_hybrid_gpu(const RunConfig&         cfg,
     }
 
     // ------------------------------------------------------------------
-    // GRCA-CUDA: allocate GPU buffers sized for the dynamic tris only.
-    // staticTriCount=0 means GRCA-CUDA treats all its triangles as dynamic
+    // IRCA-CUDA: allocate GPU buffers sized for the dynamic tris only.
+    // staticTriCount=0 means IRCA-CUDA treats all its triangles as dynamic
     // and re-uploads them every frame (correct for moving objects).
     // ------------------------------------------------------------------
-    FrameTimings grcaT = {};
+    FrameTimings ircaT = {};
     const size_t dynCount = s->dyn_init_tris.size();
     if (dynCount > 0) {
-        s->grca = init_cuda(cfg, s->dyn_init_tris, 0, grcaT);
-        if (!s->grca) {
+        s->irca = init_cuda(cfg, s->dyn_init_tris, 0, ircaT);
+        if (!s->irca) {
             fprintf(stderr, "[hybrid-gpu] init_cuda failed\n");
             destroy_optix(s->optix);
             delete s;
@@ -103,7 +103,7 @@ HybridGpuState* init_hybrid_gpu(const RunConfig&         cfg,
     t.ms_bvh_rebuild_gpu = optixT.ms_bvh_rebuild_gpu;  // OptiX AS build time
     fprintf(stderr,
             "[hybrid-gpu] init: %zu static tris → OptiX RT | "
-            "%zu dynamic tris → GRCA-CUDA\n",
+            "%zu dynamic tris → IRCA-CUDA\n",
             s->staticTriCount, dynCount);
     return s;
 }
@@ -115,7 +115,7 @@ HybridGpuState* init_hybrid_gpu(const RunConfig&         cfg,
 void run_hybrid_gpu_frame(HybridGpuState*          state,
                            const RunConfig&         cfg,
                            const std::vector<Tri3>& tris,
-                           std::vector<GrcaHit>&     hits,
+                           std::vector<IrcaHit>&     hits,
                            FrameTimings&            t)
 {
     // ------------------------------------------------------------------
@@ -129,25 +129,25 @@ void run_hybrid_gpu_frame(HybridGpuState*          state,
     RunConfig optix_cfg = cfg;
     optix_cfg.optix_rebuild_after_frames = -1;  // force pure refit for static AS
 
-    std::vector<GrcaHit> hits_static;
+    std::vector<IrcaHit> hits_static;
     FrameTimings tA = {};
     run_optix_frame(state->optix, optix_cfg, state->static_tris, hits_static, tA);
 
     // ------------------------------------------------------------------
-    // Pass B: dynamic geometry via GRCA-CUDA
+    // Pass B: dynamic geometry via IRCA-CUDA
     // ------------------------------------------------------------------
     const size_t sc = state->staticTriCount;
     const size_t dc = tris.size() - sc;
 
-    std::vector<GrcaHit> hits_dynamic;
+    std::vector<IrcaHit> hits_dynamic;
     FrameTimings tB = {};
 
-    if (dc > 0 && state->grca) {
+    if (dc > 0 && state->irca) {
         // Refresh dynamic slice with current-frame world-space positions.
         if (dc != state->dyn_slice.size()) state->dyn_slice.resize(dc);
         std::copy(tris.begin() + static_cast<ptrdiff_t>(sc), tris.end(),
                   state->dyn_slice.begin());
-        run_cuda_frame(state->grca, cfg, state->dyn_slice, hits_dynamic, tB);
+        run_cuda_frame(state->irca, cfg, state->dyn_slice, hits_dynamic, tB);
     } else {
         // No dynamic geometry – produce sentinel misses so the merge below
         // always selects the OptiX result.
@@ -196,6 +196,6 @@ void run_hybrid_gpu_frame(HybridGpuState*          state,
 void destroy_hybrid_gpu(HybridGpuState* state) {
     if (!state) return;
     if (state->optix) destroy_optix(state->optix);
-    if (state->grca)   destroy_cuda(state->grca);
+    if (state->irca)   destroy_cuda(state->irca);
     delete state;
 }

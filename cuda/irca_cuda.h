@@ -1,8 +1,8 @@
 #pragma once
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 #include <cstdint>
 
-// Opaque persistent CUDA state. Full definition lives in GRCA_CUDA.cu.
+// Opaque persistent CUDA state. Full definition lives in IRCA_CUDA.cu.
 struct CudaState;
 
 // One-time init: CUDA context, GPU buffer allocation, static data upload
@@ -16,12 +16,12 @@ CudaState* init_cuda(const RunConfig&          cfg,
                      size_t                   staticTriCount,
                      FrameTimings&              t);
 
-// Per-frame: upload new vertex positions, run GRCA Early+Late passes,
+// Per-frame: upload new vertex positions, run IRCA Early+Late passes,
 // read back results.  t receives , ms_trace_gpu, ms_readback_cpu, ms_dynamic_upload.
 void run_cuda_frame(CudaState*               state,
                     const RunConfig&          cfg,
                     const std::vector<Tri3>& tris,
-                    std::vector<GrcaHit>&     hits,
+                    std::vector<IrcaHit>&     hits,
                     FrameTimings&              t);
 
 // Rays tested per triangle in the last frame, indexed like the tris passed to
@@ -35,5 +35,5 @@ void destroy_cuda(CudaState* state);
 // Legacy one-shot wrapper: init + single frame + destroy.
 void run_cuda(const RunConfig&          cfg,
               const std::vector<Tri3>& tris,
-              std::vector<GrcaHit>&     hits,
+              std::vector<IrcaHit>&     hits,
               FrameTimings&              t);

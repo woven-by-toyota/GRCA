@@ -1,6 +1,6 @@
 // =============================================================================
 // tinybvh_backends.cpp
-// TinyBVH CPU and GPU backends for GRCA.
+// TinyBVH CPU and GPU backends for IRCA.
 //
 // This is the ONE translation unit that defines TINYBVH_IMPLEMENTATION.
 // Both the CPU backend (single-ray traversal on CPU) and the GPU backend
@@ -26,7 +26,7 @@
 
 #include "tinybvh_cpu.h"
 #include "tinybvh_gpu.h"
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 
 #ifdef HAVE_CUDA
 #  include "../cuda/tinybvh_kernels.h"
@@ -158,7 +158,7 @@ TinyBVHCPUState* init_tinybvh_cpu(const RunConfig&          cfg,
 void run_tinybvh_cpu_frame(TinyBVHCPUState*          s,
                             const RunConfig&          cfg,
                             const std::vector<Tri3>& tris,
-                            std::vector<GrcaHit>&     hits,
+                            std::vector<IrcaHit>&     hits,
                             FrameTimings&            t)
 {
     // ---- dynamic vert upload -----------------------------------------------
@@ -222,7 +222,7 @@ void run_tinybvh_cpu_frame(TinyBVHCPUState*          s,
 
                     s->bvh.Intersect(ray);
 
-                    GrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
+                    IrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
                     g.dx   = dx; g.dy = dy; g.dz = dz;
                     g.dist = (ray.hit.t >= lc.range_min && ray.hit.t < lc.range_max)
                              ? ray.hit.t : lc.range_max;
@@ -241,7 +241,7 @@ void run_tinybvh_cpu_frame(TinyBVHCPUState*          s,
         for (const auto& lc : robot.lidars) {
             size_t n = (size_t)lc.hnum * lc.vnum;
             for (size_t i = fillOff; i < fillOff + n; ++i) {
-                GrcaHit& g = hits[i];
+                IrcaHit& g = hits[i];
                 g.hx = lc.w_pose.pos.x + g.dx * g.dist;
                 g.hy = lc.w_pose.pos.y + g.dy * g.dist;
                 g.hz = lc.w_pose.pos.z + g.dz * g.dist;
@@ -360,7 +360,7 @@ TinyBVHGPUState* init_tinybvh_gpu(const RunConfig&          cfg,
 void run_tinybvh_gpu_frame(TinyBVHGPUState*          s,
                             const RunConfig&          cfg,
                             const std::vector<Tri3>& tris,
-                            std::vector<GrcaHit>&     hits,
+                            std::vector<IrcaHit>&     hits,
                             FrameTimings&            t)
 {
     // ---- dynamic vert upload to CPU BVH ------------------------------------
@@ -459,7 +459,7 @@ void run_tinybvh_gpu_frame(TinyBVHGPUState*          s,
     cudaEventDestroy(ev0); cudaEventDestroy(ev1);
     t.ms_trace_gpu = gpuMs;
 
-    // ---- Readback hit distances and fill GrcaHit ----------------------------
+    // ---- Readback hit distances and fill IrcaHit ----------------------------
     auto tRb = clk::now();
     std::vector<float> h_hitDist(numRays);
     cudaMemcpy(h_hitDist.data(), s->d_hitDist, numRays * sizeof(float), cudaMemcpyDeviceToHost);
@@ -476,7 +476,7 @@ void run_tinybvh_gpu_frame(TinyBVHGPUState*          s,
             size_t n = (size_t)lc.hnum * lc.vnum;
             for (size_t i = 0; i < n; ++i) {
                 float dist = h_hitDist[rIdx];
-                GrcaHit& g  = hits[fillOff + i];
+                IrcaHit& g  = hits[fillOff + i];
                 g.dx = h_rays[rIdx*6+3];
                 g.dy = h_rays[rIdx*6+4];
                 g.dz = h_rays[rIdx*6+5];

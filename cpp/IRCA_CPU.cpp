@@ -1,16 +1,16 @@
 // =============================================================================
-// GRCA_CPU.cpp
+// IRCA_CPU.cpp
 //
 // Brute-force Möller–Trumbore reference path lives in BMT_CPU.cpp.
-// Shared types, constants, and helpers live in grca_cpu_impl.h.
+// Shared types, constants, and helpers live in irca_cpu_impl.h.
 // =============================================================================
 
 #include "cpu.h"
-#include "grca_cpu_impl.h"
+#include "irca_cpu_impl.h"
 #include <immintrin.h>
 
 // ===========================================================================
-// GRCA-only static helpers
+// IRCA-only static helpers
 // ===========================================================================
 
 struct RawTri { float3 v[3]; };
@@ -63,7 +63,7 @@ static inline void BuildTriangle8(__m256 v0x, __m256 v0y, __m256 v0z,
     nz  = _mm256_mul_ps(cpz, inv);
 }
 
-// Run GRCA_Early_T_Filter for 8 triangles against one lidar pose.
+// Run IRCA_Early_T_Filter for 8 triangles against one lidar pose.
 // The combined IsPointOnPlane + back-face condition reduces to dotNC >= EPSILON.
 // Returns an 8-bit movemask: bit i set iff triangle i passes.
 static inline int EarlyTFilter8(__m256 cx,   __m256 cy,   __m256 cz,
@@ -158,9 +158,9 @@ static float3 GetTriPlaneIntersectPoint(float3 vert0, float3 vert1,
     return vert0 + (signedDist0 / (signedDist0 - signedDist1)) * (vert1 - vert0);
 }
 
-static bool GRCA_Fast_GACPT_IntersectionCheck(bool isFlipped, bool isTriIntersectConeDir,
+static bool IRCA_Fast_GACPT_IntersectionCheck(bool isFlipped, bool isTriIntersectConeDir,
                                               float3 /*direction*/, float cosHalfAngle,
-                                              float rangeMax, const GrcaTriData& g) {
+                                              float rangeMax, const IrcaTriData& g) {
     if (std::fabs(cosHalfAngle) <= EPSILON) {
         bool e01 = (g.signdDist[0] * g.signdDist[1] < 0.0f);
         bool e12 = (g.signdDist[1] * g.signdDist[2] < 0.0f);
@@ -254,10 +254,10 @@ static bool GRCA_Fast_GACPT_IntersectionCheck(bool isFlipped, bool isTriIntersec
 #endif
 }
 
-static bool GRCA_GACP_T_IntersectionCheck(bool isFlipped, bool isTriIntersectConeDir,
+static bool IRCA_GACP_T_IntersectionCheck(bool isFlipped, bool isTriIntersectConeDir,
                                           float3 /*direction*/, float cosHalfAngle,
                                           float rangeMax,
-                                          const RawTri& tri, const GrcaTriData& g,
+                                          const RawTri& tri, const IrcaTriData& g,
                                           float3 resultPoints[MAX_INTERSECTIONS],
                                           int&  count,
                                           bool& isCheckAll) {
@@ -401,7 +401,7 @@ static bool GRCA_GACP_T_IntersectionCheck(bool isFlipped, bool isTriIntersectCon
 // // -------------------------------------------------------------------------
 // // Angular channel indexing (vertical / elevation axis)
 // // -------------------------------------------------------------------------
-// void GRCA_AngularChannelIndexing(float startAngle, float angularStep, uint32_t numSamples,
+// void IRCA_AngularChannelIndexing(float startAngle, float angularStep, uint32_t numSamples,
 //                                  float3 planePos, float3 up, float3 checkPos,
 //                                  uint32_t& closestRayId) const {
 //     float3 dir = normalize(checkPos - planePos);
@@ -410,14 +410,14 @@ static bool GRCA_GACP_T_IntersectionCheck(bool isFlipped, bool isTriIntersectCon
 //     closestRayId = (uint32_t)std::max(0, std::min(id, (int)numSamples - 1));
 // }
 
-static uint32_t GRCA_AngularChannelIndexing(const GrcaLidar& L, float sa) {
+static uint32_t IRCA_AngularChannelIndexing(const IrcaLidar& L, float sa) {
     float a = std::asin(clamp(sa, -1.0f, 1.0f));
     int   id = (int)std::round((a - L.cfg.vmin) / L.vAngleIncrement);
     return (uint32_t)std::max(0, std::min(id, (int)L.vnum - 1));
 }
 
 #ifndef __SSE4_1__
-static void GRCA_AngularSweepIndexing(float startAngle, float angularStep, uint32_t numSamples,
+static void IRCA_AngularSweepIndexing(float startAngle, float angularStep, uint32_t numSamples,
                                       float3 planePos, float3 right, float3 forward, float3 up,
                                       float3 checkPos, uint32_t& closestRayId) {
     // Original (for math reference):
@@ -444,7 +444,7 @@ static uint32_t GetNextClosestRayId(uint32_t startId, uint32_t next, uint32_t nu
     return (startId - next + numSamples) % numSamples;
 }
 
-static void GRCA_CSpan_Predict(const GrcaLidar& L, const GrcaTriData& g,
+static void IRCA_CSpan_Predict(const IrcaLidar& L, const IrcaTriData& g,
                                uint32_t& fromChannelId, uint32_t& toChannelId) {
     fromChannelId = L.vnum;
     toChannelId   = 0;
@@ -457,9 +457,9 @@ static void GRCA_CSpan_Predict(const GrcaLidar& L, const GrcaTriData& g,
     if      (allAbove) estimFrom = L.vnum / 2;
     else if (allBelow) estimTo   = L.vnum / 2;
 
-    uint32_t id0 = GRCA_AngularChannelIndexing(L, g.signdDistAngle[0]);
-    uint32_t id1 = GRCA_AngularChannelIndexing(L, g.signdDistAngle[1]);
-    uint32_t id2 = GRCA_AngularChannelIndexing(L, g.signdDistAngle[2]);
+    uint32_t id0 = IRCA_AngularChannelIndexing(L, g.signdDistAngle[0]);
+    uint32_t id1 = IRCA_AngularChannelIndexing(L, g.signdDistAngle[1]);
+    uint32_t id2 = IRCA_AngularChannelIndexing(L, g.signdDistAngle[2]);
 
     uint32_t maxId  = std::max(id0, std::max(id1, id2));
     uint32_t minId  = std::min(id0, std::min(id1, id2));
@@ -476,7 +476,7 @@ static void GRCA_CSpan_Predict(const GrcaLidar& L, const GrcaTriData& g,
         bool   isMirrored  = isFlipped ? g.isBehindConeFlipped : g.isBehindCone;
         bool   isIntersect = isFlipped ? g.isTriIntersectConeDirFlipped : g.isTriIntersectConeDir;
 
-        if (!isMirrored && GRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, coneDir, cosHalf, L.cfg.range_max, g)) {
+        if (!isMirrored && IRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, coneDir, cosHalf, L.cfg.range_max, g)) {
             fromChannelId = (uint32_t)mid;
             high = mid - 1;
         } else {
@@ -494,7 +494,7 @@ static void GRCA_CSpan_Predict(const GrcaLidar& L, const GrcaTriData& g,
         bool   isMirrored  = isFlipped ? g.isBehindConeFlipped : g.isBehindCone;
         bool   isIntersect = isFlipped ? g.isTriIntersectConeDirFlipped : g.isTriIntersectConeDir;
 
-        if (!isMirrored && GRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, coneDir, cosHalf, L.cfg.range_max, g)) {
+        if (!isMirrored && IRCA_Fast_GACPT_IntersectionCheck(isFlipped, isIntersect, coneDir, cosHalf, L.cfg.range_max, g)) {
             toChannelId = (uint32_t)mid;
             low = mid + 1;
         } else {
@@ -503,10 +503,10 @@ static void GRCA_CSpan_Predict(const GrcaLidar& L, const GrcaTriData& g,
     }
 }
 
-static bool GRCA_RSpan_Predict(const GrcaLidar& L,
+static bool IRCA_RSpan_Predict(const IrcaLidar& L,
                                bool isAllClockWise, bool isFlipped, bool isIntersect,
                                uint32_t channelId, float3 direction, float cosHalfAngle,
-                               const RawTri& tri, const std::tuple<float3, float3, float3>& edges_normal, const GrcaTriData& g,
+                               const RawTri& tri, const std::tuple<float3, float3, float3>& edges_normal, const IrcaTriData& g,
                                uint32_t& fromSweepId, uint32_t& sweepDiff, bool& isClockWise) {
     fromSweepId = 0;
     sweepDiff   = 0;
@@ -516,7 +516,7 @@ static bool GRCA_RSpan_Predict(const GrcaLidar& L,
     int  count    = 0;
     bool checkAll = false;
 
-    if (!GRCA_GACP_T_IntersectionCheck(isFlipped, isIntersect, direction, cosHalfAngle,
+    if (!IRCA_GACP_T_IntersectionCheck(isFlipped, isIntersect, direction, cosHalfAngle,
                                            L.cfg.range_max, tri, g, resultPoints, count, checkAll)) {
         if (checkAll) {
             fromSweepId = 0;
@@ -559,10 +559,10 @@ static bool GRCA_RSpan_Predict(const GrcaLidar& L,
         closestRayId1 = toId(r[1], f[1]);
     }
 #else
-    GRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
+    IRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
                               L.pose.pos, L.pose.right, L.pose.forward, L.pose.up,
                               resultPoints[0], closestRayId0);
-    GRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
+    IRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
                               L.pose.pos, L.pose.right, L.pose.forward, L.pose.up,
                               resultPoints[1], closestRayId1);
 #endif
@@ -607,8 +607,8 @@ static bool GRCA_RSpan_Predict(const GrcaLidar& L,
     return true;
 }
 
-static void GRCA_Fast_RSpan_Predict(const GrcaLidar& L,
-                                    const RawTri& tri, const GrcaTriData& g,
+static void IRCA_Fast_RSpan_Predict(const IrcaLidar& L,
+                                    const RawTri& tri, const IrcaTriData& g,
                                     bool& isAllClockWise,
                                     uint32_t& estimFromSweepId, uint32_t& estimSweepDiff,
                                     int satMaxSweepDiff) {
@@ -626,7 +626,7 @@ static void GRCA_Fast_RSpan_Predict(const GrcaLidar& L,
 #if defined(__SSE4_1__)
         (void)tri;  // tri.v[] is only needed in the non-SSE4.1 fallback path below
         // Batch 6 dot products (3x midDir, 3x right) in one SSE pass.
-        // originToVert[i] = tri.v[i] - pose.pos (precomputed in GrcaTriData).
+        // originToVert[i] = tri.v[i] - pose.pos (precomputed in IrcaTriData).
         __m128 ox = _mm_setr_ps(g.originToVert[0].x, g.originToVert[1].x, g.originToVert[2].x, 0.f);
         __m128 oy = _mm_setr_ps(g.originToVert[0].y, g.originToVert[1].y, g.originToVert[2].y, 0.f);
         __m128 oz = _mm_setr_ps(g.originToVert[0].z, g.originToVert[1].z, g.originToVert[2].z, 0.f);
@@ -658,7 +658,7 @@ static void GRCA_Fast_RSpan_Predict(const GrcaLidar& L,
 #if defined(__SSE4_1__)
     {
         // Batch all 3 vertex projections in SoA SSE registers.
-        // g.originToVert[i] = tri.v[i] - pose.pos (already in GrcaTriData — reuse).
+        // g.originToVert[i] = tri.v[i] - pose.pos (already in IrcaTriData — reuse).
         // Lane layout: [v0, v1, v2, pad].  atan2 is scalar (no HW intrinsic).
         const float3& up  = L.pose.up;
         const float3& rt  = L.pose.right;
@@ -692,13 +692,13 @@ static void GRCA_Fast_RSpan_Predict(const GrcaLidar& L,
         hId2 = toId(r[2], f[2]);
     }
 #else
-    GRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
+    IRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
                               L.pose.pos, L.pose.right, L.pose.forward, L.pose.up,
                               tri.v[0], hId0);
-    GRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
+    IRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
                               L.pose.pos, L.pose.right, L.pose.forward, L.pose.up,
                               tri.v[1], hId1);
-    GRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
+    IRCA_AngularSweepIndexing(L.cfg.hmin, L.hAngleIncrement, L.hnum,
                               L.pose.pos, L.pose.right, L.pose.forward, L.pose.up,
                               tri.v[2], hId2);
 #endif
@@ -707,9 +707,9 @@ static void GRCA_Fast_RSpan_Predict(const GrcaLidar& L,
     estimSweepDiff      = GetAngularRayDiff(estimFromSweepId, estimToSweepId, L.hnum, true);
 }
 
-static void GRCA_SAT_BAT(const GrcaLidar& L, const RawTri& tri,
+static void IRCA_SAT_BAT(const IrcaLidar& L, const RawTri& tri,
                          const std::tuple<float3, float3, float3>& edges_normal,
-                         const GrcaTriData& g, HitPoint* hp, int packet_size,
+                         const IrcaTriData& g, HitPoint* hp, int packet_size,
                          int satMaxChannelDiff, int satMaxSweepDiff, int& rtic_count) {
     uint32_t fromChannelId = g.fromChannelId;
     uint32_t toChannelId   = g.toChannelId;
@@ -872,7 +872,7 @@ static void GRCA_SAT_BAT(const GrcaLidar& L, const RawTri& tri,
                 if (isMirrored) continue;
                 uint32_t fromSweepId, sweepDiff;
                 bool     isClockWise;
-                if (GRCA_RSpan_Predict(L, isAllClockWise, isFlipped, isIntersect, ch,
+                if (IRCA_RSpan_Predict(L, isAllClockWise, isFlipped, isIntersect, ch,
                                        dir, cosHalf, tri, edges_normal, g,
                                        fromSweepId, sweepDiff, isClockWise))
                     doSweep(fromSweepId, sweepDiff, isClockWise, ch);
@@ -950,7 +950,7 @@ static void GRCA_SAT_BAT(const GrcaLidar& L, const RawTri& tri,
                 bool   isIntersect=isFlipped ? g.isTriIntersectConeDirFlipped : g.isTriIntersectConeDir;
                 if (isMirrored) continue;
                 uint32_t fromSweepId, sweepDiff; bool isClockWise;
-                if (GRCA_RSpan_Predict(L,isAllClockWise,isFlipped,isIntersect,ch,
+                if (IRCA_RSpan_Predict(L,isAllClockWise,isFlipped,isIntersect,ch,
                                        dir,cosHalf,tri,edges_normal,g,fromSweepId,sweepDiff,isClockWise))
                     doSweep(fromSweepId, sweepDiff, isClockWise, ch);
             }
@@ -979,7 +979,7 @@ static void GRCA_SAT_BAT(const GrcaLidar& L, const RawTri& tri,
             if (isMirrored) continue;
             uint32_t fromSweepId, sweepDiff;
             bool     isClockWise;
-            if (GRCA_RSpan_Predict(L, isAllClockWise, isFlipped, isIntersect, channelId,
+            if (IRCA_RSpan_Predict(L, isAllClockWise, isFlipped, isIntersect, channelId,
                                    dir, cosHalf, tri, edges_normal, g,
                                    fromSweepId, sweepDiff, isClockWise)) {
                 rtic_count += (int)(sweepDiff + 1);
@@ -1006,14 +1006,14 @@ CpuState* init_cpu(const RunConfig& r,
     for (const auto& robot : r.robots) {
         for (const auto& lc : robot.lidars) {
             s->lidars.emplace_back();
-            grca_init(s->lidars.back(), lc, lc.w_pose);
+            irca_init(s->lidars.back(), lc, lc.w_pose);
             fprintf(stderr, "[%s]  %ux%u rays  pos(%.1f,%.1f,%.1f)\n",
                     backendstr.c_str(),
                     (uint32_t)lc.hnum, (uint32_t)lc.vnum,
                     lc.w_pose.pos.x, lc.w_pose.pos.y, lc.w_pose.pos.z);
         }
     }
-    s->packet_size = r.grca_cpu_packet_size;
+    s->packet_size = r.irca_cpu_packet_size;
     t.ms_init_cpu = std::chrono::duration<double,std::milli>(
         std::chrono::steady_clock::now() - tInit).count();
     fprintf(stderr, "[%s] Backend initialized in %.2f ms\n", backendstr.c_str(), t.ms_init_cpu);
@@ -1023,7 +1023,7 @@ CpuState* init_cpu(const RunConfig& r,
 void run_cpu_frame(CpuState*                s,
                    const RunConfig&          r,
                    const std::vector<Tri3>& tris,
-                   std::vector<GrcaHit>&     hits,
+                   std::vector<IrcaHit>&     hits,
                    FrameTimings&              t)
 {
     auto tTrace = std::chrono::steady_clock::now();
@@ -1034,7 +1034,7 @@ void run_cpu_frame(CpuState*                s,
     const size_t nLidars = s->lidars.size();
     if (nLidars == 0) { cpu_fill_hits(*s, r, hits, t); return; }
 
-    // Two-phase GRCA execution
+    // Two-phase IRCA execution
     std::vector<SavedTri>& passedTris = s->passedTris;
     passedTris.clear();
     passedTris.reserve(r.bat_capacity);
@@ -1207,7 +1207,7 @@ void run_cpu_frame(CpuState*                s,
                 Triangle builtTri = BuildTriangle(v0, v1, v2);
                 uint32_t mask = 0;
                 for (size_t li = 0; li < nLi; ++li)
-                    if (GRCA_Early_T_Filter(s->lidars[li].pose, builtTri))
+                    if (IRCA_Early_T_Filter(s->lidars[li].pose, builtTri))
                         mask |= (1u << li);
                 if (mask) {
                     SavedTri sv; sv.v[0]=v0; sv.v[1]=v1; sv.v[2]=v2; sv.lidarMask=mask;
@@ -1217,17 +1217,17 @@ void run_cpu_frame(CpuState*                s,
         }
     }
 
-    // GRCA Core: per-lidar outer loop so L.worldDirs / L.hitPoints stay hot in cache
+    // IRCA Core: per-lidar outer loop so L.worldDirs / L.hitPoints stay hot in cache
     int early_t_count = 0, bat_count = 0, rtic_count = 0;
     bool loggedFirst = false;
     for (size_t li = 0; li < nLidars; ++li) {
-        GrcaLidar& L  = s->lidars[li];
+        IrcaLidar& L  = s->lidars[li];
         uint32_t bit = 1u << li;
         for (size_t k = 0; k < passedTris.size(); ++k) {
             const SavedTri& sv = passedTris[k];
             if (!(sv.lidarMask & bit)) continue;
             RawTri tri = {sv.v[0], sv.v[1], sv.v[2]};
-            // Compute normal first for cheap range check before the full FillGrcaTriData.
+            // Compute normal first for cheap range check before the full FillIrcaTriData.
             // This avoids cross+normalize (and all the dot products) for out-of-range triangles.
             const float3 e1 = tri.v[1] - tri.v[0];
             const float3 e2 = tri.v[2] - tri.v[0];
@@ -1235,13 +1235,13 @@ void run_cpu_frame(CpuState*                s,
             auto edges_normal = std::make_tuple(e1, e2, n);
             const float closestDist = ClosestDistanceToTriangle(L.pose.pos, tri.v[0], tri.v[1], tri.v[2], n);
             if (closestDist < L.cfg.range_min || closestDist > L.cfg.range_max) continue;
-            GrcaTriData g;
-            FillGrcaTriData(tri.v[0], tri.v[1], tri.v[2], e1, e2, n, L, g);
+            IrcaTriData g;
+            FillIrcaTriData(tri.v[0], tri.v[1], tri.v[2], e1, e2, n, L, g);
             g.closestVertDist = closestDist;
             if (L.vnum > 1) {
-                GRCA_CSpan_Predict(L, g, g.fromChannelId, g.toChannelId);
+                IRCA_CSpan_Predict(L, g, g.fromChannelId, g.toChannelId);
                 if (!loggedFirst) {
-                    std::printf("[GRCA] li=%zu first tri cspan: from=%u to=%u (vnum=%u)\n",
+                    std::printf("[IRCA] li=%zu first tri cspan: from=%u to=%u (vnum=%u)\n",
                         li, g.fromChannelId, g.toChannelId, L.vnum);
                     loggedFirst = true;
                 }
@@ -1251,14 +1251,14 @@ void run_cpu_frame(CpuState*                s,
                 g.fromChannelId = 0;
                 g.toChannelId   = 0;
             }
-            GRCA_Fast_RSpan_Predict(L, tri, g, g.isAllClockWise, g.estimFromSweepId, g.estimSweepDiff, r.cpu_sat_max_sweep_diff);
+            IRCA_Fast_RSpan_Predict(L, tri, g, g.isAllClockWise, g.estimFromSweepId, g.estimSweepDiff, r.cpu_sat_max_sweep_diff);
             ++early_t_count;
             bool isSAT = g.isAllClockWise
                       && (g.toChannelId - g.fromChannelId) < (uint32_t)r.cpu_sat_max_channel_diff
                       && g.estimSweepDiff                  < (uint32_t)r.cpu_sat_max_sweep_diff;
             if (!isSAT) ++bat_count;
             const int rticBefore = rtic_count;
-            GRCA_SAT_BAT(L, tri, edges_normal, g, L.hitPoints.data(), s->packet_size, r.cpu_sat_max_channel_diff, r.cpu_sat_max_sweep_diff, rtic_count);
+            IRCA_SAT_BAT(L, tri, edges_normal, g, L.hitPoints.data(), s->packet_size, r.cpu_sat_max_channel_diff, r.cpu_sat_max_sweep_diff, rtic_count);
             if (trackWork) s->triWork[s->passedIdx[k]] += (uint32_t)(rtic_count - rticBefore);
         }
     }

@@ -22,7 +22,7 @@
     },
     "batches": [
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -39,7 +39,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -56,7 +56,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -73,7 +73,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -90,7 +90,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -107,7 +107,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -124,7 +124,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -141,7 +141,7 @@
             }
         },
         {
-            "backend": "grca",
+            "backend": "irca",
             "lidar_sim_rate": 100.0,
             "random_dynamic_test": {
                 "seed": 42,

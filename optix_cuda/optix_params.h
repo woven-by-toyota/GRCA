@@ -2,7 +2,7 @@
 #include <optix.h>
 #include <cuda_runtime.h>
 
-// Shared between CPU (GRCA_OptiX.cu) and device (GRCA_OptiX_device.cu).
+// Shared between CPU (IRCA_OptiX.cu) and device (IRCA_OptiX_device.cu).
 // Must be kept POD — no constructors, no std types.
 
 // Per-lidar configuration — shared by all H×V rays of that lidar.

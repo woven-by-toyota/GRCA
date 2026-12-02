@@ -1,7 +1,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 #include "vk_common.h"
 
 #include <vulkan/vulkan.h>
@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     }
     std::string csv_path = argv[1];
 
-    std::vector<GrcaHit> hits;
+    std::vector<IrcaHit> hits;
     {
         std::ifstream infile(csv_path);
         if (!infile) { std::cerr << "Failed to open CSV: " << csv_path << "\n"; return 1; }
@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
         while (std::getline(infile, line)) {
             std::istringstream iss(line);
             std::string val;
-            GrcaHit hit;
+            IrcaHit hit;
             std::getline(iss, val, ','); hit.dx   = std::stof(val);
             std::getline(iss, val, ','); hit.dy   = std::stof(val);
             std::getline(iss, val, ','); hit.dz   = std::stof(val);
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
         bool refitRequested = false;
         bool mouseLocked    = false;
         bool skipFirst      = true;
-        const std::vector<GrcaHit>* hits = nullptr;
+        const std::vector<IrcaHit>* hits = nullptr;
     };
 
     CsvViewerState state;

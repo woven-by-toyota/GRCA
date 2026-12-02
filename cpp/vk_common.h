@@ -8,7 +8,7 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
-#include "../include/grca_common.h" // for GrcaHit, Tri3, etc.
+#include "../include/irca_common.h" // for IrcaHit, Tri3, etc.
 #include <GLFW/glfw3.h>
 
 // Vertex struct for point cloud (xyz + dist)
@@ -587,7 +587,7 @@ inline VkPipeline createConePipeline(
 // fitCameraToHits: Unity-style F — frame valid hits without changing orientation.
 // Computes the bounding sphere of valid hits, then positions the eye behind the
 // centre along the current forward direction so the sphere fits the 45° FOV.
-inline void fitCameraToHits(OrbitCamera& camera, const std::vector<GrcaHit>& hits,
+inline void fitCameraToHits(OrbitCamera& camera, const std::vector<IrcaHit>& hits,
                              float range_max_hint = 1e9f) {
     if (hits.empty()) return;
 

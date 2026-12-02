@@ -1,5 +1,5 @@
 // =============================================================================
-// hybrid_cpu.cpp  –  Hybrid CPU backend: Embree (static) + GRCA-CPU (dynamic)
+// hybrid_cpu.cpp  –  Hybrid CPU backend: Embree (static) + IRCA-CPU (dynamic)
 //
 // Strategy
 // --------
@@ -9,8 +9,8 @@
 //                       the per-frame refit is a near-zero-cost no-op (vertices
 //                       never change).  This gives the best static BVH quality
 //                       while avoiding any per-frame rebuild overhead.
-//   Dynamic geometry → GRCA-CPU two-pass angular filter.  Only the dynamic
-//                       triangle slice is forwarded to GRCA each frame.
+//   Dynamic geometry → IRCA-CPU two-pass angular filter.  Only the dynamic
+//                       triangle slice is forwarded to IRCA each frame.
 //   Merge            → Per-ray take the closer of the two hit distances.
 // =============================================================================
 
@@ -36,7 +36,7 @@ static double elapsed_ms(clk::time_point a, clk::time_point b) {
 
 struct HybridCpuState {
     EmbreeState* embree        = nullptr;
-    CpuState*    grca           = nullptr;
+    CpuState*    irca           = nullptr;
     std::vector<Tri3> static_tris;  // permanent copy – passed to Embree every frame
     std::vector<Tri3> dyn_slice;    // reused per-frame buffer for dynamic tris
     size_t            staticTriCount = 0;
@@ -78,12 +78,12 @@ HybridCpuState* init_hybrid_cpu(const RunConfig&         cfg,
     }
 
     // ------------------------------------------------------------------
-    // GRCA-CPU: pre-compute per-lidar world-space ray-direction grids.
+    // IRCA-CPU: pre-compute per-lidar world-space ray-direction grids.
     // Triangles are not needed at init – they are passed per-frame.
     // ------------------------------------------------------------------
-    FrameTimings grcaT = {};
-    s->grca = init_cpu(cfg, "hybrid-grca-cpu", grcaT);
-    if (!s->grca) {
+    FrameTimings ircaT = {};
+    s->irca = init_cpu(cfg, "hybrid-irca-cpu", ircaT);
+    if (!s->irca) {
         fprintf(stderr, "[hybrid-cpu] init_cpu failed\n");
         destroy_embree(s->embree);
         delete s;
@@ -93,7 +93,7 @@ HybridCpuState* init_hybrid_cpu(const RunConfig&         cfg,
     t.ms_init_cpu = elapsed_ms(tInit, clk::now());
     fprintf(stderr,
             "[hybrid-cpu] init: %zu static tris → Embree BVH | "
-            "dynamic tris → GRCA-CPU (per-frame)\n",
+            "dynamic tris → IRCA-CPU (per-frame)\n",
             s->staticTriCount);
     return s;
 }
@@ -105,7 +105,7 @@ HybridCpuState* init_hybrid_cpu(const RunConfig&         cfg,
 void run_hybrid_cpu_frame(HybridCpuState*          state,
                            const RunConfig&         cfg,
                            const std::vector<Tri3>& tris,
-                           std::vector<GrcaHit>&     hits,
+                           std::vector<IrcaHit>&     hits,
                            FrameTimings&            t)
 {
     // ------------------------------------------------------------------
@@ -119,17 +119,17 @@ void run_hybrid_cpu_frame(HybridCpuState*          state,
     RunConfig embree_cfg = cfg;
     embree_cfg.embree_rebuild_after_frames = -1;  // force pure refit for static BVH
 
-    std::vector<GrcaHit> hits_static;
+    std::vector<IrcaHit> hits_static;
     FrameTimings tA = {};
     run_embree_frame(state->embree, embree_cfg, state->static_tris, hits_static, tA);
 
     // ------------------------------------------------------------------
-    // Pass B: dynamic geometry via GRCA-CPU
+    // Pass B: dynamic geometry via IRCA-CPU
     // ------------------------------------------------------------------
     const size_t sc = state->staticTriCount;
     const size_t dc = tris.size() - sc;
 
-    std::vector<GrcaHit> hits_dynamic;
+    std::vector<IrcaHit> hits_dynamic;
     FrameTimings tB = {};
 
     if (dc > 0) {
@@ -137,7 +137,7 @@ void run_hybrid_cpu_frame(HybridCpuState*          state,
         if (dc != state->dyn_slice.size()) state->dyn_slice.resize(dc);
         std::copy(tris.begin() + static_cast<ptrdiff_t>(sc), tris.end(),
                   state->dyn_slice.begin());
-        run_cpu_frame(state->grca, cfg, state->dyn_slice, hits_dynamic, tB);
+        run_cpu_frame(state->irca, cfg, state->dyn_slice, hits_dynamic, tB);
     } else {
         // No dynamic geometry – produce sentinel misses so the merge below
         // always selects the Embree result.
@@ -164,7 +164,7 @@ void run_hybrid_cpu_frame(HybridCpuState*          state,
     // Accumulate timings
     //   Embree reports its trace time in ms_trace_gpu (the "GPU-side"
     //   slot – Embree is CPU-side but uses that field for BVH tracing).
-    //   GRCA-CPU reports in ms_trace_cpu.
+    //   IRCA-CPU reports in ms_trace_cpu.
     // ------------------------------------------------------------------
     t.ms_trace_cpu       = tB.ms_trace_cpu;
     t.ms_trace_gpu       = tA.ms_trace_gpu;       // Embree trace (cpu-side)
@@ -187,6 +187,6 @@ void run_hybrid_cpu_frame(HybridCpuState*          state,
 void destroy_hybrid_cpu(HybridCpuState* state) {
     if (!state) return;
     if (state->embree) destroy_embree(state->embree);
-    if (state->grca)    destroy_cpu(state->grca);
+    if (state->irca)    destroy_cpu(state->irca);
     delete state;
 }

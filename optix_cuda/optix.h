@@ -1,5 +1,5 @@
 #pragma once
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 
 // Opaque persistent OptiX state. Full definition lives in optix.cu.
 struct OptixState;
@@ -20,7 +20,7 @@ OptixState* init_optix(const RunConfig&          cfg,
 void run_optix_frame(OptixState*              state,
                      const RunConfig&          cfg,
                      const std::vector<Tri3>& tris,
-                     std::vector<GrcaHit>&     hits,
+                     std::vector<IrcaHit>&     hits,
                      FrameTimings&              t);
 
 // Release all OptiX / CUDA resources owned by state.
@@ -30,5 +30,5 @@ void destroy_optix(OptixState* state);
 // Used by non-loop callers (e.g. CPU/CUDA regression tests).
 void run_optix(const RunConfig&          cfg,
                const std::vector<Tri3>& tris,
-               std::vector<GrcaHit>&     hits,
+               std::vector<IrcaHit>&     hits,
                FrameTimings&              t);

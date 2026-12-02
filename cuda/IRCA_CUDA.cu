@@ -1,9 +1,9 @@
 // =============================================================================
-// GRCA_CUDA.cu
+// IRCA_CUDA.cu
 //
 // Ported from:
-//   SSP/GeometryPreProcessShader.compute  -> GRCA_Early_Pass
-//   SSP/GeometryPostProcessShader.compute -> GRCA_Late_Pass, RayCastOutputAsFloat
+//   SSP/GeometryPreProcessShader.compute  -> IRCA_Early_Pass
+//   SSP/GeometryPostProcessShader.compute -> IRCA_Late_Pass, RayCastOutputAsFloat
 //   SSP/SensorUtilityShader.compute       -> InitLidarRays, UpdateLidarRays (SetupLidarRays) 
 //
 // Excluded: mesh skinning, bone matrices, texture sampling, draw passes.
@@ -36,11 +36,11 @@
 #define MIN_APPARENT_AREA               0.000001f
 #define MIN16UINT_MAX                   65535u
 
-// GRCA_Early_Pass flag bit positions
-#define GRCA_FLAGS_IS_BEHIND_CONE                0
-#define GRCA_FLAGS_IS_BEHIND_CONE_FLIPPED        1
-#define GRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR     2
-#define GRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR_FL  3
+// IRCA_Early_Pass flag bit positions
+#define IRCA_FLAGS_IS_BEHIND_CONE                0
+#define IRCA_FLAGS_IS_BEHIND_CONE_FLIPPED        1
+#define IRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR     2
+#define IRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR_FL  3
 
 // RayOrigin.flags bit positions
 #define RAYORIGIN_FLAG_CCW_POSSIBLE             28
@@ -174,7 +174,7 @@ __device__ __forceinline__ unsigned int GetNextClosestRayId(unsigned int startId
 
 // Takes pre-computed sine of elevation angle (signdDistAngle component).
 // Old: normalize(checkPos - planePos) -> dot(dir, up) -> asinf
-__device__ unsigned int GRCA_AngularChannelIndexing(float sa, float startAngle, float angularStep, unsigned int numSamples) {
+__device__ unsigned int IRCA_AngularChannelIndexing(float sa, float startAngle, float angularStep, unsigned int numSamples) {
     float angle = asinf(sa);
     int id = (int)roundf((angle - startAngle) / angularStep);
     return (unsigned int)max(0, min(id, (int)numSamples - 1));
@@ -183,7 +183,7 @@ __device__ unsigned int GRCA_AngularChannelIndexing(float sa, float startAngle, 
 // Projects a 3-D point onto the horizontal sweep axis and returns the
 // nearest ray index.  No noise — one-to-one match with the non-noisy path
 // from Common.hlsl / GeometryPreProcessShader.compute.
-__device__ void GRCA_AngularSweepIndexing(float startAngle, float angularStep, unsigned int numSamples,
+__device__ void IRCA_AngularSweepIndexing(float startAngle, float angularStep, unsigned int numSamples,
                                           float3 planePos, float3 right, float3 forward, float3 up,
                                           float3 checkPos,
                                           unsigned int& closestRayId) {
@@ -234,9 +234,9 @@ __device__ float ClosestDistanceToTriangle(float3 v0, float3 v1, float3 v2, floa
 }
 
 // ---------------------------------------------------------------------------
-// Early-pass triangle filter (mirrors GRCA_Early_T_Filter)
+// Early-pass triangle filter (mirrors IRCA_Early_T_Filter)
 // ---------------------------------------------------------------------------
-__device__ bool GRCA_Early_T_Filter(float3 v0, float3 v1, float3 v2, float3 normal, float3 center,
+__device__ bool IRCA_Early_T_Filter(float3 v0, float3 v1, float3 v2, float3 normal, float3 center,
                                     float area, float3 origin, float minRange, float maxRange,
                                     float& closestVertDist) {
     closestVertDist = FLT_MAX_VAL;
@@ -257,9 +257,9 @@ __device__ bool GRCA_Early_T_Filter(float3 v0, float3 v1, float3 v2, float3 norm
 }
 
 // ---------------------------------------------------------------------------
-// GRCA_Fast_GACP_T_IntersectionCheck (early pass — local data, no shared mem)
+// IRCA_Fast_GACP_T_IntersectionCheck (early pass — local data, no shared mem)
 // ---------------------------------------------------------------------------
-__device__ bool GRCA_Fast_GACP_T_IntersectionCheck(
+__device__ bool IRCA_Fast_GACP_T_IntersectionCheck(
     float signdDist[3], float signdDistAngle[3],
     float3 originToVert[3], float3 triVerts[3],
     float3 up, float3 position,
@@ -395,7 +395,7 @@ __device__ __forceinline__ float3 LoadWorldPos(unsigned int v, const unsigned ch
 }
 
 // ---------------------------------------------------------------------------
-// Shared-memory structs for GRCA_Early_Pass
+// Shared-memory structs for IRCA_Early_Pass
 // ---------------------------------------------------------------------------
 struct RayOriginCache {
     float3       position, up, right, forward;
@@ -412,7 +412,7 @@ struct TriTemp {
 };
 
 // ---------------------------------------------------------------------------
-// Shared-memory structs for GRCA_Late_Pass
+// Shared-memory structs for IRCA_Late_Pass
 // ---------------------------------------------------------------------------
 struct TriRayLimit {
     unsigned int hFromIdSweepDiff;
@@ -432,7 +432,7 @@ struct RayCastDataSh {
     unsigned int vFromId, vToId;
 };
 
-struct GRCARspanDataSh {
+struct IRCARspanDataSh {
     float3       toCenter, normal, up;
     float3       midRayDirCW, midRayDirCCW;
     float        denom, distCW, distCCW;
@@ -440,7 +440,7 @@ struct GRCARspanDataSh {
     unsigned int stepsCW, midRayIdCW, stepsCCW;
 };
 
-struct GRCAIndexDataSh {
+struct IRCAIndexDataSh {
     float3       up, right, forward;
     float        hStartAngle, hAngularStep;
     float        vStartAngle, vAngularStep;
@@ -448,7 +448,7 @@ struct GRCAIndexDataSh {
     unsigned int flags;
 };
 
-struct GRCAGacpDataSh {
+struct IRCAGacpDataSh {
     float  DdD[3], DdA[3], P0dA[3], P0dD[3], P0dP0[3];
     float  signdDist[3];
     float3 temp;
@@ -464,18 +464,18 @@ struct GRCAGacpDataSh {
 };
 
 // ---------------------------------------------------------------------------
-// GRCA_GACP_T_IntersectionCheck for the Late Pass (uses shared memory structs)
+// IRCA_GACP_T_IntersectionCheck for the Late Pass (uses shared memory structs)
 // ---------------------------------------------------------------------------
-__device__ bool GRCA_GACP_T_IntersectionCheck(
+__device__ bool IRCA_GACP_T_IntersectionCheck(
     bool isFlipped, bool isTriIntersectConeDir,
     float3 direction, float cosHalfAngle, int shId,
     float3 resultPoints[3], bool& isCheckAll,
     RayCastDataSh*   rcSh,
-    GRCAGacpDataSh*   gacpSh,
-    GRCAIndexDataSh*  indexSh)
+    IRCAGacpDataSh*   gacpSh,
+    IRCAIndexDataSh*  indexSh)
 {
     isCheckAll = false;
-    GRCAGacpDataSh& g = gacpSh[shId];
+    IRCAGacpDataSh& g = gacpSh[shId];
     RayCastDataSh& r = rcSh[shId];
 
     if (fabsf(cosHalfAngle) <= EPSILON) {
@@ -557,17 +557,17 @@ __device__ bool GRCA_GACP_T_IntersectionCheck(
 }
 
 // ---------------------------------------------------------------------------
-// GRCA_RSpan_Predict (Late Pass)
+// IRCA_RSpan_Predict (Late Pass)
 // ---------------------------------------------------------------------------
-__device__ void GRCA_RSpan_Predict(
+__device__ void IRCA_RSpan_Predict(
     int shId, bool isAllClockWise, bool isCCWPossible,
     unsigned int fromSweepId, unsigned int toSweepId,
     unsigned int rayIdOffset, float distCenterNormal,
     bool& isClockWise, unsigned int& sweepDiff,
-    RayCastDataSh*  rcSh, GRCARspanDataSh* rspanSh,
+    RayCastDataSh*  rcSh, IRCARspanDataSh* rspanSh,
     const RayData*  rayDataBuf)
 {
-    GRCARspanDataSh& rs = rspanSh[shId];
+    IRCARspanDataSh& rs = rspanSh[shId];
     RayCastDataSh&  r  = rcSh[shId];
 
     if (fromSweepId != toSweepId) {
@@ -605,13 +605,13 @@ __device__ void GRCA_RSpan_Predict(
 }
 
 // ---------------------------------------------------------------------------
-// GRCA_CSpan_Predict (Early Pass — mirrors GeometryPreProcessShader.compute)
+// IRCA_CSpan_Predict (Early Pass — mirrors GeometryPreProcessShader.compute)
 // Returns false if there is no channel overlap (triangle should be skipped).
 // ---------------------------------------------------------------------------
-__device__ bool GRCA_CSpan_Predict(
+__device__ bool IRCA_CSpan_Predict(
     float signdDist[3], float signdDistAngle[3],
     float3 originToVert[3], float3 triVerts[3],
-    unsigned int& grcaFlags, bool isTICD, bool isTICDF,
+    unsigned int& ircaFlags, bool isTICD, bool isTICDF,
     const RayOriginCache& oc,
     unsigned int estimFromChannelId, unsigned int estimToChannelId,
     unsigned int& fromChannelId, unsigned int& toChannelId,
@@ -626,12 +626,12 @@ __device__ bool GRCA_CSpan_Predict(
 
     bool isBehindCone        = signdDist[0] < 0.0f && signdDist[1] < 0.0f && signdDist[2] < 0.0f;
     bool isBehindConeFlipped = -signdDist[0] < 0.0f && -signdDist[1] < 0.0f && -signdDist[2] < 0.0f;
-    if (isBehindCone)        Set32BitFlag(grcaFlags, GRCA_FLAGS_IS_BEHIND_CONE);
-    if (isBehindConeFlipped) Set32BitFlag(grcaFlags, GRCA_FLAGS_IS_BEHIND_CONE_FLIPPED);
+    if (isBehindCone)        Set32BitFlag(ircaFlags, IRCA_FLAGS_IS_BEHIND_CONE);
+    if (isBehindConeFlipped) Set32BitFlag(ircaFlags, IRCA_FLAGS_IS_BEHIND_CONE_FLIPPED);
 
-    unsigned int id0 = GRCA_AngularChannelIndexing(signdDistAngle[0], oc.vStartAngle, oc.vAngularStep, oc.vNumSamples);
-    unsigned int id1 = GRCA_AngularChannelIndexing(signdDistAngle[1], oc.vStartAngle, oc.vAngularStep, oc.vNumSamples);
-    unsigned int id2 = GRCA_AngularChannelIndexing(signdDistAngle[2], oc.vStartAngle, oc.vAngularStep, oc.vNumSamples);
+    unsigned int id0 = IRCA_AngularChannelIndexing(signdDistAngle[0], oc.vStartAngle, oc.vAngularStep, oc.vNumSamples);
+    unsigned int id1 = IRCA_AngularChannelIndexing(signdDistAngle[1], oc.vStartAngle, oc.vAngularStep, oc.vNumSamples);
+    unsigned int id2 = IRCA_AngularChannelIndexing(signdDistAngle[2], oc.vStartAngle, oc.vAngularStep, oc.vNumSamples);
     unsigned int closestCenterVId =
         (unsigned int)ceilf(0.5f * (float)(max(id0, max(id1, id2)) + min(id0, min(id1, id2))));
     closestCenterVId = min(estimToChannelId, closestCenterVId);
@@ -647,10 +647,10 @@ __device__ bool GRCA_CSpan_Predict(
         bool   flip       = (vAngle < 0.0f);
         float  cosHalf    = sinf(fabsf(vAngle));
         float3 coneDir    = flip ? neg(oc.up) : oc.up;
-        bool   isMirr     = flip ? Is32BitSet(grcaFlags, GRCA_FLAGS_IS_BEHIND_CONE_FLIPPED)
-                                 : Is32BitSet(grcaFlags, GRCA_FLAGS_IS_BEHIND_CONE);
+        bool   isMirr     = flip ? Is32BitSet(ircaFlags, IRCA_FLAGS_IS_BEHIND_CONE_FLIPPED)
+                                 : Is32BitSet(ircaFlags, IRCA_FLAGS_IS_BEHIND_CONE);
         bool   isIntersect = flip ? isTICDF : isTICD;
-        if (!isMirr && GRCA_Fast_GACP_T_IntersectionCheck(
+        if (!isMirr && IRCA_Fast_GACP_T_IntersectionCheck(
                 signdDist, signdDistAngle, originToVert, triVerts,
                 oc.up, oc.position, flip, isIntersect, coneDir, cosHalf, 0,
                 closestVertDist, oc.maxRange))
@@ -668,10 +668,10 @@ __device__ bool GRCA_CSpan_Predict(
         bool   flip       = (vAngle < 0.0f);
         float  cosHalf    = sinf(fabsf(vAngle));
         float3 coneDir    = flip ? neg(oc.up) : oc.up;
-        bool   isMirr     = flip ? Is32BitSet(grcaFlags, GRCA_FLAGS_IS_BEHIND_CONE_FLIPPED)
-                                 : Is32BitSet(grcaFlags, GRCA_FLAGS_IS_BEHIND_CONE);
+        bool   isMirr     = flip ? Is32BitSet(ircaFlags, IRCA_FLAGS_IS_BEHIND_CONE_FLIPPED)
+                                 : Is32BitSet(ircaFlags, IRCA_FLAGS_IS_BEHIND_CONE);
         bool   isIntersect = flip ? isTICDF : isTICD;
-        if (!isMirr && GRCA_Fast_GACP_T_IntersectionCheck(
+        if (!isMirr && IRCA_Fast_GACP_T_IntersectionCheck(
                 signdDist, signdDistAngle, originToVert, triVerts,
                 oc.up, oc.position, flip, isIntersect, coneDir, cosHalf, 0,
                 closestVertDist, oc.maxRange))
@@ -684,9 +684,9 @@ __device__ bool GRCA_CSpan_Predict(
 }
 
 // ---------------------------------------------------------------------------
-// GRCA_Fast_RSpan_Predict (Early Pass — mirrors GeometryPreProcessShader.compute)
+// IRCA_Fast_RSpan_Predict (Early Pass — mirrors GeometryPreProcessShader.compute)
 // ---------------------------------------------------------------------------
-__device__ void GRCA_Fast_RSpan_Predict(
+__device__ void IRCA_Fast_RSpan_Predict(
     float3 originToVert[3], float3 triVerts[3],
     unsigned int robotId, const RayOriginCache& oc,
     const RayData* rayDataBuf,
@@ -727,11 +727,11 @@ __device__ void GRCA_Fast_RSpan_Predict(
 
     if (isAllClockWise) {
         unsigned int hId0, hId1, hId2;
-        GRCA_AngularSweepIndexing(oc.hStartAngle, oc.hAngularStep, oc.hNumSamples,
+        IRCA_AngularSweepIndexing(oc.hStartAngle, oc.hAngularStep, oc.hNumSamples,
                                  oc.position, oc.right, oc.forward, oc.up, triVerts[0], hId0);
-        GRCA_AngularSweepIndexing(oc.hStartAngle, oc.hAngularStep, oc.hNumSamples,
+        IRCA_AngularSweepIndexing(oc.hStartAngle, oc.hAngularStep, oc.hNumSamples,
                                  oc.position, oc.right, oc.forward, oc.up, triVerts[1], hId1);
-        GRCA_AngularSweepIndexing(oc.hStartAngle, oc.hAngularStep, oc.hNumSamples,
+        IRCA_AngularSweepIndexing(oc.hStartAngle, oc.hAngularStep, oc.hNumSamples,
                                  oc.position, oc.right, oc.forward, oc.up, triVerts[2], hId2);
 
         estimFromSweepId = min(hId0, min(hId1, hId2));
@@ -790,15 +790,15 @@ __global__ void SetupLidarRays(RayData* rayDataBuf, const RayOriginData* rayOrig
 }
 
 // ===========================================================================
-// Kernel: GRCA_Early_Pass
+// Kernel: IRCA_Early_Pass
 // Dispatch: (ceil(triCount/512), 1, 1) @ blockDim(32,16,1)
 //
 // For each triangle:
-//   1. Filter: facing, apparent area, distance  (GRCA_Early_T_Filter)
-//   2. Channel-span prediction                  (GRCA_CSpan_Predict)
-//   3. Sweep-span prediction                    (GRCA_Fast_RSpan_Predict)
-//   4. If small enough span: RTI ray tests inline (GRCA_SAT_RTI)
-//   5. Otherwise: emit TriRay to BAT list        (GRCA_Late_Pass input)
+//   1. Filter: facing, apparent area, distance  (IRCA_Early_T_Filter)
+//   2. Channel-span prediction                  (IRCA_CSpan_Predict)
+//   3. Sweep-span prediction                    (IRCA_Fast_RSpan_Predict)
+//   4. If small enough span: RTI ray tests inline (IRCA_SAT_RTI)
+//   5. Otherwise: emit TriRay to BAT list        (IRCA_Late_Pass input)
 //
 // Inputs
 //   vertexBuf    — packed vertex buffer (world-pos at byte offset 36)
@@ -806,11 +806,11 @@ __global__ void SetupLidarRays(RayData* rayDataBuf, const RayOriginData* rayOrig
 //   rayOriginBuf — per-robot lidar descriptors
 //   rayDataBuf   — per-ray RayData (rangeAsUint updated atomically)
 // Outputs
-//   triRayCastBuf — BAT triangle list fed into GRCA_Late_Pass
+//   triRayCastBuf — BAT triangle list fed into IRCA_Late_Pass
 //   uniformBuf    — updated dispatch args / bounds
 // ===========================================================================
 template <bool kTrackWork>  // true only in heat-map mode: accumulate rays tested per triangle
-__global__ void GRCA_Early_Pass(
+__global__ void IRCA_Early_Pass(
     const unsigned char* vertexBuf,
     const unsigned int*  indexBuf,
     const RayOriginData* rayOriginBuf,
@@ -898,7 +898,7 @@ __global__ void GRCA_Early_Pass(
             for (unsigned int lidarId = 0; lidarId < lidarCount; ++lidarId) {
                 unsigned int rayOrigflagOffset = robotId * MAX_LIDAR_COUNT + lidarId;
                 // --- Triangle filter ---
-                if (GRCA_Early_T_Filter(
+                if (IRCA_Early_T_Filter(
                         triTempCache[localIndex].verts[0],
                         triTempCache[localIndex].verts[1],
                         triTempCache[localIndex].verts[2],
@@ -940,21 +940,21 @@ __global__ void GRCA_Early_Pass(
             signdDistAngle[1] = dot(normalize(originToVert[1]), oc.up);
             signdDistAngle[2] = dot(normalize(originToVert[2]), oc.up);
 
-            unsigned int grcaFlags = 0;
+            unsigned int ircaFlags = 0;
             bool isTICD  = RayTriangleIntersect( oc.up, oc.position, triTempCache[localIndex].verts[0], edge1, edge2) < FLT_MAX_VAL;
             bool isTICDF = RayTriangleIntersect(neg(oc.up), oc.position, triTempCache[localIndex].verts[0], edge1, edge2) < FLT_MAX_VAL;
-            if (isTICD)  Set32BitFlag(grcaFlags, GRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR);
-            if (isTICDF) Set32BitFlag(grcaFlags, GRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR_FL);
+            if (isTICD)  Set32BitFlag(ircaFlags, IRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR);
+            if (isTICDF) Set32BitFlag(ircaFlags, IRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR_FL);
 
-            // --- GRCA_CSpan_Predict ---
+            // --- IRCA_CSpan_Predict ---
             unsigned int estimFromChannelId = 0;
             unsigned int estimToChannelId   = oc.vNumSamples - 1;
             unsigned int fromChannelId = oc.vNumSamples;
             unsigned int toChannelId   = 0;
             if (oc.vNumSamples > 1) {
-                if (!GRCA_CSpan_Predict(signdDist, signdDistAngle, originToVert,
+                if (!IRCA_CSpan_Predict(signdDist, signdDistAngle, originToVert,
                                        triTempCache[localIndex].verts,
-                                       grcaFlags, isTICD, isTICDF, oc,
+                                       ircaFlags, isTICD, isTICDF, oc,
                                        estimFromChannelId, estimToChannelId,
                                        fromChannelId, toChannelId,
                                        closestVertDistArr[rayOrigflagOffset])) continue;
@@ -965,19 +965,19 @@ __global__ void GRCA_Early_Pass(
             // Count (robot,lidar,tri) triples that survive to the SAT/BAT decision.
             if (d_debug) atomicAdd(&d_debug[0], 1u);
 
-            // --- GRCA_Fast_RSpan_Predict ---
+            // --- IRCA_Fast_RSpan_Predict ---
             bool         isAllClockWise  = false;
             unsigned int estimFromSweepId = 0;
             unsigned int estimSweepDiff   = maxSweepCount;
-            GRCA_Fast_RSpan_Predict(originToVert, triTempCache[localIndex].verts,
+            IRCA_Fast_RSpan_Predict(originToVert, triTempCache[localIndex].verts,
                                    robotId, oc, rayDataBuf,
                                    maxSweepCount,
                                    isAllClockWise, estimFromSweepId, estimSweepDiff);
 
             // Pack output flags / dist
             unsigned int outFlags = 0;
-            if (Is32BitSet(grcaFlags, GRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR))    outFlags |= (1u << 0);
-            if (Is32BitSet(grcaFlags, GRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR_FL)) outFlags |= (1u << 1);
+            if (Is32BitSet(ircaFlags, IRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR))    outFlags |= (1u << 0);
+            if (Is32BitSet(ircaFlags, IRCA_FLAGS_IS_TRI_INTERSECT_CONE_DIR_FL)) outFlags |= (1u << 1);
             if (isAllClockWise)                                                 outFlags |= (1u << 2);
             unsigned int outDistAndFlags = PackTwo16Bits(f32tof16(closestVertDistArr[rayOrigflagOffset]), outFlags);
             unsigned int outVFromIdToId  = PackTwo16Bits(fromChannelId, toChannelId);
@@ -987,7 +987,7 @@ __global__ void GRCA_Early_Pass(
                           estimSweepDiff >= maxSweepCount);
 
             if (isBAT) {
-                // Store triangle to BAT list for GRCA_Late_Pass
+                // Store triangle to BAT list for IRCA_Late_Pass
                 maxChannelDiff = max(maxChannelDiff, channelDiff);
                 Set32BitFlag(nonUniformLidarFlag, rayOrigflagOffset);
 
@@ -1098,7 +1098,7 @@ __global__ void GRCA_Early_Pass(
 }
 
 // ===========================================================================
-// Kernel: GRCA_Late_Pass
+// Kernel: IRCA_Late_Pass
 // Dispatch: (ceil(triCount/32), ceil(maxSweepDiff/32), totalChannelBatches*robotCount*lidarCount)
 //           @ blockDim(32,32,1)
 //
@@ -1107,7 +1107,7 @@ __global__ void GRCA_Early_Pass(
 //   2. All 32 threads in y process their sweep slice and run RTI
 // ===========================================================================
 template <bool kTrackWork>  // true only in heat-map mode: accumulate rays tested per triangle
-__global__ void GRCA_Late_Pass(
+__global__ void IRCA_Late_Pass(
     RayCastOutput*       rayCastOutputBuf,
     RayData*             rayDataBuf,
     const UniformData*   uniformBuf,
@@ -1121,9 +1121,9 @@ __global__ void GRCA_Late_Pass(
 {
     __shared__ TriRayLimit    trlShBuf[PER_THREAD_RAY_BATCH * 32];
     __shared__ RayCastDataSh  rcShBuf[32];
-    __shared__ GRCAGacpDataSh  grcaGacpShBuf[32];
-    __shared__ GRCAIndexDataSh grcaIndexShBuf[32];
-    __shared__ GRCARspanDataSh grcaRspanShBuf[32];
+    __shared__ IRCAGacpDataSh  ircaGacpShBuf[32];
+    __shared__ IRCAIndexDataSh ircaIndexShBuf[32];
+    __shared__ IRCARspanDataSh ircaRspanShBuf[32];
 
     unsigned int shId    = threadIdx.x;
     unsigned int totalChannelBatches = (unsigned int)ceilf(
@@ -1151,7 +1151,7 @@ __global__ void GRCA_Late_Pass(
         rcShBuf[shId].triVerts[2] = LoadWorldPos(vi2, vertexBuf);
         rcShBuf[shId].edge1       = rcShBuf[shId].triVerts[1] - rcShBuf[shId].triVerts[0];
         rcShBuf[shId].edge2       = rcShBuf[shId].triVerts[2] - rcShBuf[shId].triVerts[0];
-        grcaRspanShBuf[shId].normal = normalize(cross(rcShBuf[shId].edge2, rcShBuf[shId].edge1));
+        ircaRspanShBuf[shId].normal = normalize(cross(rcShBuf[shId].edge2, rcShBuf[shId].edge1));
 
         // Unpack closest vertex distance (f16 stored in packed uint)
         unsigned int idx        = rayOrigflagOffset / 2;
@@ -1173,14 +1173,14 @@ __global__ void GRCA_Late_Pass(
             robotId * MAX_LIDAR_RAY_COUNT +
             rayOriginBuf[robotId].rayOrigin[localOriginId].localRayIdOffset;
 
-        grcaIndexShBuf[shId].up      = rayOriginBuf[robotId].rayOrigin[localOriginId].up;
-        grcaIndexShBuf[shId].right   = rayOriginBuf[robotId].rayOrigin[localOriginId].right;
-        grcaIndexShBuf[shId].forward = rayOriginBuf[robotId].rayOrigin[localOriginId].forward;
-        grcaIndexShBuf[shId].hStartAngle = rayOriginBuf[robotId].rayOrigin[localOriginId].hStartAngle;
-        grcaIndexShBuf[shId].hAngularStep= rayOriginBuf[robotId].rayOrigin[localOriginId].hAngularStep;
-        grcaIndexShBuf[shId].vStartAngle = rayOriginBuf[robotId].rayOrigin[localOriginId].vStartAngle;
-        grcaIndexShBuf[shId].vAngularStep= rayOriginBuf[robotId].rayOrigin[localOriginId].vAngularStep;
-        grcaIndexShBuf[shId].flags       = rayOriginBuf[robotId].rayOrigin[localOriginId].flags;
+        ircaIndexShBuf[shId].up      = rayOriginBuf[robotId].rayOrigin[localOriginId].up;
+        ircaIndexShBuf[shId].right   = rayOriginBuf[robotId].rayOrigin[localOriginId].right;
+        ircaIndexShBuf[shId].forward = rayOriginBuf[robotId].rayOrigin[localOriginId].forward;
+        ircaIndexShBuf[shId].hStartAngle = rayOriginBuf[robotId].rayOrigin[localOriginId].hStartAngle;
+        ircaIndexShBuf[shId].hAngularStep= rayOriginBuf[robotId].rayOrigin[localOriginId].hAngularStep;
+        ircaIndexShBuf[shId].vStartAngle = rayOriginBuf[robotId].rayOrigin[localOriginId].vStartAngle;
+        ircaIndexShBuf[shId].vAngularStep= rayOriginBuf[robotId].rayOrigin[localOriginId].vAngularStep;
+        ircaIndexShBuf[shId].flags       = rayOriginBuf[robotId].rayOrigin[localOriginId].flags;
 
         // Pre-compute per-edge GACP dot-products (used in cone-edge intersection)
         float3 originToVert[3] = {
@@ -1189,32 +1189,32 @@ __global__ void GRCA_Late_Pass(
             rcShBuf[shId].triVerts[2] - rcShBuf[shId].pos
         };
         float planeDotVerts[3] = {
-            dot(rcShBuf[shId].triVerts[0], grcaIndexShBuf[shId].up),
-            dot(rcShBuf[shId].triVerts[1], grcaIndexShBuf[shId].up),
-            dot(rcShBuf[shId].triVerts[2], grcaIndexShBuf[shId].up)
+            dot(rcShBuf[shId].triVerts[0], ircaIndexShBuf[shId].up),
+            dot(rcShBuf[shId].triVerts[1], ircaIndexShBuf[shId].up),
+            dot(rcShBuf[shId].triVerts[2], ircaIndexShBuf[shId].up)
         };
-        float planeDotOrigin = dot(rcShBuf[shId].pos, grcaIndexShBuf[shId].up);
+        float planeDotOrigin = dot(rcShBuf[shId].pos, ircaIndexShBuf[shId].up);
 
         for (int e = 0; e < 3; ++e) {
             int i0 = edgeIndices[e][0];
             int i1 = edgeIndices[e][1];
             float3 D = originToVert[i1] - originToVert[i0];
-            grcaGacpShBuf[shId].DdD[e]  = dot(D, D);
-            grcaGacpShBuf[shId].DdA[e]  = planeDotVerts[i1] - planeDotVerts[i0];
-            grcaGacpShBuf[shId].P0dA[e] = planeDotVerts[i0] - planeDotOrigin;
-            grcaGacpShBuf[shId].P0dD[e] = dot(originToVert[i0], D);
-            grcaGacpShBuf[shId].P0dP0[e]= dot(originToVert[i0], originToVert[i0]);
-            grcaGacpShBuf[shId].signdDist[e]      = dot(originToVert[e], grcaIndexShBuf[shId].up);
-            grcaGacpShBuf[shId].signdDistAngle[e] = dot(normalize(originToVert[e]), grcaIndexShBuf[shId].up);
+            ircaGacpShBuf[shId].DdD[e]  = dot(D, D);
+            ircaGacpShBuf[shId].DdA[e]  = planeDotVerts[i1] - planeDotVerts[i0];
+            ircaGacpShBuf[shId].P0dA[e] = planeDotVerts[i0] - planeDotOrigin;
+            ircaGacpShBuf[shId].P0dD[e] = dot(originToVert[i0], D);
+            ircaGacpShBuf[shId].P0dP0[e]= dot(originToVert[i0], originToVert[i0]);
+            ircaGacpShBuf[shId].signdDist[e]      = dot(originToVert[e], ircaIndexShBuf[shId].up);
+            ircaGacpShBuf[shId].signdDistAngle[e] = dot(normalize(originToVert[e]), ircaIndexShBuf[shId].up);
         }
 
-        grcaGacpShBuf[shId].isTriIntersectConeDir        = Is32BitSet(triBuf[uniqueTriId].triConeApexHit_P_Flags, (int)rayOrigflagOffset);
-        grcaGacpShBuf[shId].isTriIntersectConeDirFlipped  = Is32BitSet(triBuf[uniqueTriId].triConeApexHit_N_Flags, (int)rayOrigflagOffset);
+        ircaGacpShBuf[shId].isTriIntersectConeDir        = Is32BitSet(triBuf[uniqueTriId].triConeApexHit_P_Flags, (int)rayOrigflagOffset);
+        ircaGacpShBuf[shId].isTriIntersectConeDirFlipped  = Is32BitSet(triBuf[uniqueTriId].triConeApexHit_N_Flags, (int)rayOrigflagOffset);
 
-        grcaRspanShBuf[shId].toCenter =
+        ircaRspanShBuf[shId].toCenter =
             (rcShBuf[shId].triVerts[0] + rcShBuf[shId].triVerts[1] + rcShBuf[shId].triVerts[2]) / 3.0f
             - rcShBuf[shId].pos;
-        grcaRspanShBuf[shId].up = grcaIndexShBuf[shId].up;
+        ircaRspanShBuf[shId].up = ircaIndexShBuf[shId].up;
     }
     __syncthreads();
 
@@ -1227,7 +1227,7 @@ __global__ void GRCA_Late_Pass(
     // --- Row 0: compute per-channel sweep bounds ---
     if (threadIdx.y == 0 && isVisible) {
         bool isAllClockWise = Is32BitSet(rcShBuf[shId].flags, 2);
-        float distCenterNormal = dot(grcaRspanShBuf[shId].normal, grcaRspanShBuf[shId].toCenter);
+        float distCenterNormal = dot(ircaRspanShBuf[shId].normal, ircaRspanShBuf[shId].toCenter);
 
         for (unsigned int channelIdOffset = 0; channelIdOffset < PER_THREAD_RAY_BATCH; ++channelIdOffset) {
             unsigned int trlShId  = channelIdOffset * 32u + shId;  // transposed for coalesced access
@@ -1239,28 +1239,28 @@ __global__ void GRCA_Late_Pass(
                                    + channelIdOffset;
             if (channelId > rcShBuf[shId].vToId) break;
 
-            float  vAngle    = grcaIndexShBuf[shId].vStartAngle + channelId * grcaIndexShBuf[shId].vAngularStep;
+            float  vAngle    = ircaIndexShBuf[shId].vStartAngle + channelId * ircaIndexShBuf[shId].vAngularStep;
             bool   isFlipped = (vAngle < 0.0f);
             float  cosHalf   = sinf(fabsf(vAngle));
-            float3 coneDir   = isFlipped ? neg(grcaIndexShBuf[shId].up) : grcaIndexShBuf[shId].up;
+            float3 coneDir   = isFlipped ? neg(ircaIndexShBuf[shId].up) : ircaIndexShBuf[shId].up;
 
             bool isMirrored = isFlipped
-                ? (-grcaGacpShBuf[shId].signdDist[0] < 0.0f &&
-                   -grcaGacpShBuf[shId].signdDist[1] < 0.0f &&
-                   -grcaGacpShBuf[shId].signdDist[2] < 0.0f)
-                : ( grcaGacpShBuf[shId].signdDist[0] < 0.0f &&
-                    grcaGacpShBuf[shId].signdDist[1] < 0.0f &&
-                    grcaGacpShBuf[shId].signdDist[2] < 0.0f);
-            bool isIntersect = isFlipped ? grcaGacpShBuf[shId].isTriIntersectConeDirFlipped
-                                         : grcaGacpShBuf[shId].isTriIntersectConeDir;
+                ? (-ircaGacpShBuf[shId].signdDist[0] < 0.0f &&
+                   -ircaGacpShBuf[shId].signdDist[1] < 0.0f &&
+                   -ircaGacpShBuf[shId].signdDist[2] < 0.0f)
+                : ( ircaGacpShBuf[shId].signdDist[0] < 0.0f &&
+                    ircaGacpShBuf[shId].signdDist[1] < 0.0f &&
+                    ircaGacpShBuf[shId].signdDist[2] < 0.0f);
+            bool isIntersect = isFlipped ? ircaGacpShBuf[shId].isTriIntersectConeDirFlipped
+                                         : ircaGacpShBuf[shId].isTriIntersectConeDir;
             if (isMirrored) continue;
 
             float3 intersectPoints[3] = { zerof3(), zerof3(), zerof3() };
             bool   isCheckAll         = false;
 
-            if (!GRCA_GACP_T_IntersectionCheck(isFlipped, isIntersect, coneDir, cosHalf,
+            if (!IRCA_GACP_T_IntersectionCheck(isFlipped, isIntersect, coneDir, cosHalf,
                                                (int)shId, intersectPoints, isCheckAll,
-                                               rcShBuf, grcaGacpShBuf, grcaIndexShBuf)) {
+                                               rcShBuf, ircaGacpShBuf, ircaIndexShBuf)) {
                 if (isCheckAll) {
                     trlShBuf[trlShId].hFromIdSweepDiff = PackTwo16Bits(0, rcShBuf[shId].hNumSamples);
                     Set32BitFlag(trlShBuf[trlShId].flags, 30);
@@ -1272,32 +1272,32 @@ __global__ void GRCA_Late_Pass(
             unsigned int rayIdOffset = rcShBuf[shId].globalRayIdOffset
                                      + channelId * rcShBuf[shId].hNumSamples;
 
-            // GRCA_AngularSweepIndexing — project intersection points to sweep IDs
-            GRCA_AngularSweepIndexing(grcaIndexShBuf[shId].hStartAngle, grcaIndexShBuf[shId].hAngularStep,
+            // IRCA_AngularSweepIndexing — project intersection points to sweep IDs
+            IRCA_AngularSweepIndexing(ircaIndexShBuf[shId].hStartAngle, ircaIndexShBuf[shId].hAngularStep,
                                      rcShBuf[shId].hNumSamples,
-                                     rcShBuf[shId].pos, grcaIndexShBuf[shId].right,
-                                     grcaIndexShBuf[shId].forward, grcaIndexShBuf[shId].up,
-                                     intersectPoints[0], grcaIndexShBuf[shId].closestRayIds[0]);
-            GRCA_AngularSweepIndexing(grcaIndexShBuf[shId].hStartAngle, grcaIndexShBuf[shId].hAngularStep,
+                                     rcShBuf[shId].pos, ircaIndexShBuf[shId].right,
+                                     ircaIndexShBuf[shId].forward, ircaIndexShBuf[shId].up,
+                                     intersectPoints[0], ircaIndexShBuf[shId].closestRayIds[0]);
+            IRCA_AngularSweepIndexing(ircaIndexShBuf[shId].hStartAngle, ircaIndexShBuf[shId].hAngularStep,
                                      rcShBuf[shId].hNumSamples,
-                                     rcShBuf[shId].pos, grcaIndexShBuf[shId].right,
-                                     grcaIndexShBuf[shId].forward, grcaIndexShBuf[shId].up,
-                                     intersectPoints[1], grcaIndexShBuf[shId].closestRayIds[1]);
+                                     rcShBuf[shId].pos, ircaIndexShBuf[shId].right,
+                                     ircaIndexShBuf[shId].forward, ircaIndexShBuf[shId].up,
+                                     intersectPoints[1], ircaIndexShBuf[shId].closestRayIds[1]);
 
-            unsigned int fromSweepId = min(grcaIndexShBuf[shId].closestRayIds[0],
-                                           grcaIndexShBuf[shId].closestRayIds[1]);
-            unsigned int toSweepId   = max(grcaIndexShBuf[shId].closestRayIds[0],
-                                           grcaIndexShBuf[shId].closestRayIds[1]);
+            unsigned int fromSweepId = min(ircaIndexShBuf[shId].closestRayIds[0],
+                                           ircaIndexShBuf[shId].closestRayIds[1]);
+            unsigned int toSweepId   = max(ircaIndexShBuf[shId].closestRayIds[0],
+                                           ircaIndexShBuf[shId].closestRayIds[1]);
 
             Set32BitFlag(trlShBuf[trlShId].flags, 31);
 
             bool         isClockWise = true;
             unsigned int sweepDiff   = 0;
-            bool isCCWPossible = Is32BitSet(grcaIndexShBuf[shId].flags, RAYORIGIN_FLAG_CCW_POSSIBLE);
-            GRCA_RSpan_Predict((int)shId, isAllClockWise, isCCWPossible, fromSweepId, toSweepId,
+            bool isCCWPossible = Is32BitSet(ircaIndexShBuf[shId].flags, RAYORIGIN_FLAG_CCW_POSSIBLE);
+            IRCA_RSpan_Predict((int)shId, isAllClockWise, isCCWPossible, fromSweepId, toSweepId,
                                rayIdOffset, distCenterNormal,
                                isClockWise, sweepDiff,
-                               rcShBuf, grcaRspanShBuf, rayDataBuf);
+                               rcShBuf, ircaRspanShBuf, rayDataBuf);
 
             if (isClockWise) Set32BitFlag(trlShBuf[trlShId].flags, 30);
             trlShBuf[trlShId].hFromIdSweepDiff = PackTwo16Bits(fromSweepId, sweepDiff);
@@ -1373,7 +1373,7 @@ __global__ void RayCastOutputAsFloat(RayCastOutput* outputBuf, const RayData* ra
 // ===========================================================================
 // Kernel: DispatchLatePass  (indirect dispatch via Dynamic Parallelism)
 //
-// Launched with <<<1,1>>> after GRCA_Early_Pass.  Reads the dispatch
+// Launched with <<<1,1>>> after IRCA_Early_Pass.  Reads the dispatch
 // dimensions computed by the Early Pass directly from uniformBuf on the
 // GPU — no CPU-side cudaMemcpy / if-check required.
 //
@@ -1396,11 +1396,11 @@ __global__ void DispatchLatePass(
     unsigned int Z = uniformBuf->rayCastDispatchGroupZ;
     if (X == 0u || Y == 0u || Z == 0u) return;
     if (d_triWork)
-        GRCA_Late_Pass<true><<<dim3(X, Y, Z), dim3(32, 32, 1)>>>(
+        IRCA_Late_Pass<true><<<dim3(X, Y, Z), dim3(32, 32, 1)>>>(
             rayCastOutputBuf, rayDataBuf, uniformBuf,
             rayOriginBuf, triBuf, vertexBuf, indexBuf, robotCount, d_debug, d_triWork);
     else
-        GRCA_Late_Pass<false><<<dim3(X, Y, Z), dim3(32, 32, 1)>>>(
+        IRCA_Late_Pass<false><<<dim3(X, Y, Z), dim3(32, 32, 1)>>>(
             rayCastOutputBuf, rayDataBuf, uniformBuf,
             rayOriginBuf, triBuf, vertexBuf, indexBuf, robotCount, d_debug, nullptr);
 }
@@ -1417,7 +1417,7 @@ void launchSetupLidarRays(RayData* d_rays, const RayOriginData* d_rayOrigins,
     SetupLidarRays<<<grid, block, 0, stream>>>(d_rays, d_rayOrigins);
 }
 
-void launchGRCA_EarlyPass(
+void launchIRCA_EarlyPass(
     const unsigned char* d_vertexBuf, const unsigned int* d_indexBuf,
     const RayOriginData* d_rayOrigins, RayData* d_rays,
     TriRay* d_triRayCast, UniformData* d_uniform,
@@ -1429,20 +1429,20 @@ void launchGRCA_EarlyPass(
     dim3 block(32, 16);
     dim3 grid(groups);
     if (d_triWork)
-        GRCA_Early_Pass<true><<<grid, block, 0, stream>>>(
+        IRCA_Early_Pass<true><<<grid, block, 0, stream>>>(
             d_vertexBuf, d_indexBuf, d_rayOrigins, d_rays,
             d_triRayCast, d_uniform,
             robotCount, maxLidarCount, triCount,
             maxSweepCount, maxChannelCount, d_debug, d_triWork);
     else
-        GRCA_Early_Pass<false><<<grid, block, 0, stream>>>(
+        IRCA_Early_Pass<false><<<grid, block, 0, stream>>>(
             d_vertexBuf, d_indexBuf, d_rayOrigins, d_rays,
             d_triRayCast, d_uniform,
             robotCount, maxLidarCount, triCount,
             maxSweepCount, maxChannelCount, d_debug, nullptr);
 }
 
-void launchGRCA_LatePass(
+void launchIRCA_LatePass(
     RayCastOutput* d_output, RayData* d_rays,
     const UniformData* d_uniform, const RayOriginData* d_rayOrigins,
     const TriRay* d_triRayCast,
@@ -1454,11 +1454,11 @@ void launchGRCA_LatePass(
     dim3 block(32, 32);
     dim3 grid(rayCastDispatchGroupX, rayCastDispatchGroupY, rayCastDispatchGroupZ);
     if (d_triWork)
-        GRCA_Late_Pass<true><<<grid, block, 0, stream>>>(
+        IRCA_Late_Pass<true><<<grid, block, 0, stream>>>(
             d_output, d_rays, d_uniform, d_rayOrigins,
             d_triRayCast, d_vertexBuf, d_indexBuf, robotCount, d_debug, d_triWork);
     else
-        GRCA_Late_Pass<false><<<grid, block, 0, stream>>>(
+        IRCA_Late_Pass<false><<<grid, block, 0, stream>>>(
             d_output, d_rays, d_uniform, d_rayOrigins,
             d_triRayCast, d_vertexBuf, d_indexBuf, robotCount, d_debug, nullptr);
 }
@@ -1472,9 +1472,9 @@ void launchRayCastOutputAsFloat(RayCastOutput* d_output, const RayData* d_rays, 
     RayCastOutputAsFloat<<<grid, block, 0, stream>>>(d_output, d_rays, d_rayOrigins);
 }
 // =============================================================================
-// GRCA CUDA backend — called from main.cpp via run_cuda().
-// Receives pre-loaded triangles (Tri3), runs the full GRCA pipeline, and
-// returns results as std::vector<GrcaHit> with timing in FrameTimings.
+// IRCA CUDA backend — called from main.cpp via run_cuda().
+// Receives pre-loaded triangles (Tri3), runs the full IRCA pipeline, and
+// returns results as std::vector<IrcaHit> with timing in FrameTimings.
 //
 // Options (all optional, shown with defaults):
 //   --hmin <rad>   HAngleMin     default: -3.141593
@@ -1486,7 +1486,7 @@ void launchRayCastOutputAsFloat(RayCastOutput* d_output, const RayData* d_rays, 
 //   --rmin <m>     RangeMin      default:  0.05
 //   --rmax <m>     RangeMax      default:  100.0
 //   --px/--py/--pz Lidar origin  default:  0 0 0
-//   --out <file>   Output CSV    default:  ../hits_grca_cu.csv
+//   --out <file>   Output CSV    default:  ../hits_irca_cu.csv
 // =============================================================================
 
 #include <string>
@@ -1497,7 +1497,7 @@ void launchRayCastOutputAsFloat(RayCastOutput* d_output, const RayData* d_rays, 
 #include <cstdlib>
 #include <chrono>
 
-#include "grca_cuda.h"
+#include "irca_cuda.h"
 
 // ---------------------------------------------------------------------------
 // CHECK_CUDA — prints error and aborts on failure.
@@ -1622,13 +1622,13 @@ static void buildRods(const RunConfig& r,
 }
 
 // ---------------------------------------------------------------------------
-// Helper: convert readback buffer to GrcaHit vector.
+// Helper: convert readback buffer to IrcaHit vector.
 // ---------------------------------------------------------------------------
 static void cudaFillHits(const RayCastOutput*  h_out,
                          size_t                total,
                          const RayOriginData*  h_rods,
                          unsigned int ROBOT_COUNT,
-                         std::vector<GrcaHit>& hits,
+                         std::vector<IrcaHit>& hits,
                          int& totalHitCount)
 {
     totalHitCount = 0;
@@ -1643,7 +1643,7 @@ static void cudaFillHits(const RayCastOutput*  h_out,
             float rangeMax = ro.maxRange;
             for (unsigned int rayIdx = 0; rayIdx < nRays; ++rayIdx, ++contiguousIdx) {
                 const RayCastOutput& out = h_out[contiguousIdx];
-                GrcaHit& h = hits[contiguousIdx];
+                IrcaHit& h = hits[contiguousIdx];
                 h.dx = out.direction.x;
                 h.dy = out.direction.y;
                 h.dz = out.direction.z;
@@ -1768,12 +1768,12 @@ CudaState* init_cuda(const RunConfig& r,
 }
 
 // ===========================================================================
-// run_cuda_frame  –  per-frame: upload verts, GRCA passes, readback
+// run_cuda_frame  –  per-frame: upload verts, IRCA passes, readback
 // ===========================================================================
 void run_cuda_frame(CudaState*               s,
                     const RunConfig&          r,
                     const std::vector<Tri3>& tris,
-                    std::vector<GrcaHit>&     hits,
+                    std::vector<IrcaHit>&     hits,
                     FrameTimings&              t)
 {
     // ---- update only the dynamic vertex suffix and upload it ---------------
@@ -1817,7 +1817,7 @@ void run_cuda_frame(CudaState*               s,
     unsigned int* d_triWork = (s->d_triWork && r.mesh_vis_on == MESH_VIS_HEAT) ? s->d_triWork : nullptr;
     if (d_triWork)
         CHECK_CUDA(cudaMemsetAsync(d_triWork, 0, s->N_TRIS * sizeof(unsigned int), s->stream));
-    launchGRCA_EarlyPass(s->d_verts, s->d_index, s->d_rod, s->d_rays,
+    launchIRCA_EarlyPass(s->d_verts, s->d_index, s->d_rod, s->d_rays,
                         s->d_triRay, s->d_unif, (unsigned int)s->N_TRIS,
                         s->ROBOT_COUNT, s->LIDAR_COUNT,
                         s->maxPreprocessSweepCount, s->maxPreprocessChannelCount,
@@ -1868,7 +1868,7 @@ void run_cuda_frame(CudaState*               s,
         std::chrono::steady_clock::now() - tRead0).count();
     t.mb_readback  = (double)(s->totalGlobalRayCount * sizeof(RayCastOutput)) / (1024.0 * 1024.0);
 
-    // ---- convert to GrcaHit -------------------------------------------------
+    // ---- convert to IrcaHit -------------------------------------------------
     int hitCount = 0;
     auto tFill0 = std::chrono::steady_clock::now();
     cudaFillHits(s->h_out_pinned, s->totalGlobalRayCount, s->h_rods_pinned, s->ROBOT_COUNT, hits, hitCount);
@@ -1903,7 +1903,7 @@ void destroy_cuda(CudaState* s)
 // ===========================================================================
 void run_cuda(const RunConfig& r,
               const std::vector<Tri3>& tris,
-              std::vector<GrcaHit>& hits,
+              std::vector<IrcaHit>& hits,
               FrameTimings& t)
 {
     FrameTimings initT = {};

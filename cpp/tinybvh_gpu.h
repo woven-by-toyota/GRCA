@@ -1,5 +1,5 @@
 #pragma once
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 
 // Opaque persistent state. Full definition lives in tinybvh_backends.cpp.
 struct TinyBVHGPUState;
@@ -15,7 +15,7 @@ TinyBVHGPUState* init_tinybvh_gpu(const RunConfig&          cfg,
 void run_tinybvh_gpu_frame(TinyBVHGPUState*          state,
                             const RunConfig&          cfg,
                             const std::vector<Tri3>& tris,
-                            std::vector<GrcaHit>&     hits,
+                            std::vector<IrcaHit>&     hits,
                             FrameTimings&            t);
 
 // Release all CPU and GPU resources.

@@ -52,7 +52,7 @@ The checked-in `benchmark_config.json` is a quick live-preview setup (Lumberyard
 | `active_tests` | — | Test files to run, in order (see [Active tests](#active-tests)) |
 | `skip_validation` | `true` | Skip hit-distance and pose CSV writing and the end-of-batch comparison; the comparison columns in the results CSV are then placeholders (`*_pairs_*` = 0, `*_min_pct` = 100) |
 | `skip_plot` | `true` | Skip all `plot_results.py` invocations (per-batch, per-run, and session-level) |
-| `bat_capacity` | `800000` | GRCA-CUDA BAT buffer capacity in entries (see [GRCA CUDA](backends.md#grca-cuda)); the span-threshold presets raise it to `4500000` |
+| `bat_capacity` | `800000` | [I]RCA-CUDA BAT buffer capacity in entries (see [[I]RCA CUDA](backends.md#irca-cuda)); the span-threshold presets raise it to `4500000` |
 | `visualizer_on`, `mesh_vis_on`, `cone_vis_on` | see [Test file fields](#test-file-fields) | Visualizer defaults; the first active test can override them |
 | `w_cam_position`, `w_cam_forward`, `w_cam_up` | — | Initial visualizer camera pose; the first active test can override them |
 | `w_cam_fov` | `45` | Vertical field of view of the visualizer camera in degrees (top level or per `vis_shots` entry; the lidar-follow view keeps 110°) |
@@ -82,7 +82,7 @@ Each file in `configs/tests/main_suite/` is one run condition, set by the triang
 
 The files write `tri_chaos` as `false` / `2` / `true`; booleans and integers are both accepted. Test files in other folders follow the same naming, with OBD sometimes written `chaos_bound`.
 
-Each file has **1 batch** with `lidar_sim_rate: 100.0`, `record_frames: 500`, scale `[0.001, 30]`, seed `42`, and `pos_`/`rot_`/`scale_interpolate_frames: 0` (new random pose every frame, the paper's f.i; see [Interpolation convention](#random-dynamic-test)). `all` runs GRCA-CPU, GRCA-CUDA, OptiX, and Embree; `hybrid` runs Hybrid-CPU and Hybrid-GPU (see [Backend aliases](backends.md#backend-aliases)).
+Each file has **1 batch** with `lidar_sim_rate: 100.0`, `record_frames: 500`, scale `[0.001, 30]`, seed `42`, and `pos_`/`rot_`/`scale_interpolate_frames: 0` (new random pose every frame, the paper's f.i; see [Interpolation convention](#random-dynamic-test)). `all` runs [I]RCA-CPU, [I]RCA-CUDA, OptiX, and Embree; `hybrid` runs Hybrid-CPU and Hybrid-GPU (see [Backend aliases](backends.md#backend-aliases)).
 
 `rebuild_sub_div.json` in the same folder is not part of the main suite; it is the 50-frame test used by the subdivision preset.
 
@@ -93,7 +93,7 @@ Correctness checks between backends require a minimum **95%** hit-distance match
 `active_tests` in `benchmark_config.json` lists exactly which test files to run — each entry is a path to a test file. All listed tests run in order. Use `--active` on the CLI to override with an index selector:
 
 ```bash
-./build/grca --active tests[0]/batches[1]
+./build/irca --active tests[0]/batches[1]
 ```
 
 Selectors: `tests[N]` (one run), `tests[N]/batches[M]` (one batch within a run).
@@ -121,13 +121,13 @@ A JSON array of robot objects. Referenced from `benchmark_config.json` via `"ben
 |-------|---------|-------------|
 | `visualizer_on` | `false` | Opens the visualizer window when `true`. Integer values are treated as non-zero/zero enable flags only. |
 | `lidar_stats` | `false` | Write `lidar_stats_*.csv` (one row per lidar per frame: position, hit count, depth quantiles, distance straight down/up, `edge_frac` = share of neighbouring rays whose depth jumps > 10%); used to pick LiDAR spots for figures |
-| `mesh_vis_on` | `0` | Mesh display mode: `0` = no mesh, `1` = wireframe only, `2` = solid mesh + wireframe overlay (uses per-triangle MTL colors), `3` = same as `2` but forces flat JSON `color` for every mesh (ignores MTL), `4` = heat map: solid mesh + wireframe coloured by the rays GRCA tested against each triangle this frame (log scale, dark → light orange; gray = culled). `4` needs backend `grca-cpu` or `grca-cuda`; hit points are coloured by depth (rainbow, near red → far blue) and bounding boxes start hidden (`X` toggles) |
+| `mesh_vis_on` | `0` | Mesh display mode: `0` = no mesh, `1` = wireframe only, `2` = solid mesh + wireframe overlay (uses per-triangle MTL colors), `3` = same as `2` but forces flat JSON `color` for every mesh (ignores MTL), `4` = heat map: solid mesh + wireframe coloured by the rays [I]RCA tested against each triangle this frame (log scale, dark → light orange; gray = culled). `4` needs backend `irca-cpu` or `irca-cuda`; hit points are coloured by depth (rainbow, near red → far blue) and bounding boxes start hidden (`X` toggles) |
 | `cone_vis_on` | `false` | Draw the LiDAR channel cones in the visualizer |
 | `record_frames` | `-1` | Frames to record (perf, hit-dist, and pose); `-1` records nothing and keeps running (see frame-loop termination below) |
 | `lidar_sim_rate` | `10` | Default simulation rate (Hz) for batches that don't set one; only read from the first active test |
 | `auto_hit_view_record_frame` | `-1` | Frame to auto-write a hit-view CSV; `-1` disables. Only read from the first active test |
 | `cuda` | — | CUDA options (see below) |
-| `cpu` | — | `packet_size` (see [GRCA-CPU packet size](backends.md#grca-cpu-packet-size)) and `sat_max_sweep_diff` / `sat_max_channel_diff` (same meaning and defaults as in `cuda`) |
+| `cpu` | — | `packet_size` (see [[I]RCA-CPU packet size](backends.md#irca-cpu-packet-size)) and `sat_max_sweep_diff` / `sat_max_channel_diff` (same meaning and defaults as in `cuda`) |
 | `embree` | — | See [Embree options](backends.md#embree) |
 | `optix` | — | See [OptiX options](backends.md#optix); also used by `optix-crti` |
 | `tinybvh` | — | See [TinyBVH options](backends.md#tinybvh-cpu) |
@@ -170,7 +170,7 @@ See [BVH update mode](backends.md#bvh-update-mode-optix-and-embree) for what `bv
 
 | Field | Description |
 |-------|-------------|
-| `backend` | A dedicated backend name or a group alias (see [Backend aliases](backends.md#backend-aliases)); `grca-cpu` if omitted |
+| `backend` | A dedicated backend name or a group alias (see [Backend aliases](backends.md#backend-aliases)); `irca-cpu` if omitted |
 | `lidar_sim_rate` | Simulation tick rate (Hz) |
 | `random_dynamic_test` | See [Random Dynamic Test](#random-dynamic-test) |
 | `orbit_pairs_test` | See [Orbit Pairs Test](#orbit-pairs-test) |

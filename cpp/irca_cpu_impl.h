@@ -1,10 +1,10 @@
 #pragma once
 // =============================================================================
-// grca_cpu_impl.h  —  Internal shared types and helpers for GRCA_CPU.cpp and
+// irca_cpu_impl.h  —  Internal shared types and helpers for IRCA_CPU.cpp and
 //                    BMT_CPU.cpp.  Not part of the public API.
 // =============================================================================
 
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 
 #include <algorithm>
 #include <chrono>
@@ -62,7 +62,7 @@ inline float  clamp01(float v)                   { return clamp(v, 0.0f, 1.0f); 
 
 // ---------------------------------------------------------------------------
 // Triangle — purely geometric, lidar-independent.
-// Used by both GRCA_CPU.cpp and BMT_CPU.cpp.
+// Used by both IRCA_CPU.cpp and BMT_CPU.cpp.
 // ---------------------------------------------------------------------------
 struct Triangle {
     float3 Vertices[3];
@@ -74,11 +74,11 @@ struct Triangle {
 };
 
 // ---------------------------------------------------------------------------
-// GRCA-specific per-lidar precomputed data (mirrors CUDA Late Pass shared mem:
-// GRCAGacpDataSh, RayCastDataSh, GRCARspanDataSh).  Not used by BMT_CPU.
+// IRCA-specific per-lidar precomputed data (mirrors CUDA Late Pass shared mem:
+// IRCAGacpDataSh, RayCastDataSh, IRCARspanDataSh).  Not used by BMT_CPU.
 // ---------------------------------------------------------------------------
-struct GrcaTriData {
-    // ---- Mirrors GRCAGacpDataSh / rcShBuf ----
+struct IrcaTriData {
+    // ---- Mirrors IRCAGacpDataSh / rcShBuf ----
     float3 originToVert[3];   // Vertices[i] - L.pose.pos
     float  signdDist[3];      // dot(originToVert[i], L.pose.up)
     float  signdDistAngle[3]; // dot(normalize(originToVert[i]), L.pose.up)
@@ -112,9 +112,9 @@ struct HitPoint {
 static const int edgeIndices[3][2] = { {0, 1}, {1, 2}, {2, 0} };
 
 // ---------------------------------------------------------------------------
-// Per-lidar GRCA state
+// Per-lidar IRCA state
 // ---------------------------------------------------------------------------
-struct GrcaLidar {
+struct IrcaLidar {
     LidarCfg cfg;
     Pose     pose;
 
@@ -128,7 +128,7 @@ struct GrcaLidar {
     std::vector<HitPoint> hitPoints;
 
     // SoA direction arrays — same data as worldDirs, split by component.
-    // Used by the AVX2 inner-loop in GRCA_SAT_BAT for sequential ray loads.
+    // Used by the AVX2 inner-loop in IRCA_SAT_BAT for sequential ray loads.
     std::vector<float> wdx;
     std::vector<float> wdy;
     std::vector<float> wdz;
@@ -138,15 +138,15 @@ struct GrcaLidar {
 };
 
 // ---------------------------------------------------------------------------
-// Persistent CPU state (definition shared by GRCA_CPU.cpp and BMT_CPU.cpp)
+// Persistent CPU state (definition shared by IRCA_CPU.cpp and BMT_CPU.cpp)
 // ---------------------------------------------------------------------------
 struct SavedTri {
     float3   v[3];
-    uint32_t lidarMask;                               // bit i set = lidar i passed GRCA_Early_T_Filter
+    uint32_t lidarMask;                               // bit i set = lidar i passed IRCA_Early_T_Filter
 };
 
 struct CpuState {
-    std::vector<GrcaLidar> lidars;
+    std::vector<IrcaLidar> lidars;
     std::vector<SavedTri> passedTris;  // reused across frames to avoid per-frame allocation
     int packet_size = 8;               // 1 = scalar, 8 = AVX2
 
@@ -247,7 +247,7 @@ static inline float ClosestDistanceToTriangle(float3 P, float3 v0, float3 v1, fl
 #endif
 }
 
-static inline bool GRCA_Early_T_Filter(const Pose& pose, const Triangle& tri) {
+static inline bool IRCA_Early_T_Filter(const Pose& pose, const Triangle& tri) {
     // closestVertDist = FLT_MAX_VAL;
     if (IsPointOnPlane(pose.pos, tri.Center, tri.Normal)) { return false; }
 
@@ -287,14 +287,14 @@ static inline float M_T_RayTriangleIntersect(const Pose& pose, const float3 v0, 
     return FLT_MAX_VAL;
 }
 
-// Fills GrcaTriData for a Triangle from a specific lidar.
+// Fills IrcaTriData for a Triangle from a specific lidar.
 // Mirrors what CUDA Late Pass row-0 threads compute into shared memory
-// (grcaGacpShBuf, rcShBuf) before the per-channel sweep begins.
+// (ircaGacpShBuf, rcShBuf) before the per-channel sweep begins.
 // Span fields (fromChannelId … estimSweepDiff) are filled separately
-// in GRCA_CPU.cpp after GRCA_CSpan_Predict / GRCA_Fast_RSpan_Predict.
-static inline void FillGrcaTriData(const float3& v0, const float3& v1, const float3& v2,
+// in IRCA_CPU.cpp after IRCA_CSpan_Predict / IRCA_Fast_RSpan_Predict.
+static inline void FillIrcaTriData(const float3& v0, const float3& v1, const float3& v2,
                                                                   const float3& edge1, const float3& edge2, const float3& normal,
-                                                                  const GrcaLidar& L, GrcaTriData& g) {
+                                                                  const IrcaLidar& L, IrcaTriData& g) {
     g.originToVert[0] = v0 - L.pose.pos;
     g.originToVert[1] = v1 - L.pose.pos;
     g.originToVert[2] = v2 - L.pose.pos;
@@ -321,11 +321,11 @@ static inline void FillGrcaTriData(const float3& v0, const float3& v1, const flo
     g.isTriIntersectConeDirFlipped = (M_T_RayTriangleIntersect(L.pose, v0, edge1, edge2, -L.pose.up, ip) < FLT_MAX_VAL);
 }
 
-static inline void resetHits(GrcaLidar& L) {
+static inline void resetHits(IrcaLidar& L) {
     for (auto& h : L.hitPoints) { h.pos = {0,0,0}; h.dist = FLT_MAX_VAL; }
 }
 
-static inline void grca_init(GrcaLidar& L, const LidarCfg& cfg, const Pose& pose) {
+static inline void irca_init(IrcaLidar& L, const LidarCfg& cfg, const Pose& pose) {
     L.cfg  = cfg;
     L.pose = pose;
     L.hnum = (uint32_t)cfg.hnum;
@@ -397,7 +397,7 @@ static inline void cpu_update_poses(CpuState& s, const RunConfig& r) {
     size_t li = 0;
     for (const auto& robot : r.robots) {
         for (const auto& lc : robot.lidars) {
-            GrcaLidar& L = s.lidars[li++];
+            IrcaLidar& L = s.lidars[li++];
             L.pose = lc.w_pose;
 
             // Precompute trig tables: O(H+V) calls instead of O(H*V).
@@ -475,7 +475,7 @@ static inline void cpu_reset_all_hits(CpuState& s) {
 }
 
 static inline void cpu_fill_hits(CpuState& s, const RunConfig& r,
-                                  std::vector<GrcaHit>& hits, FrameTimings& t) {
+                                  std::vector<IrcaHit>& hits, FrameTimings& t) {
     size_t totalHits = 0;
     size_t globalLidarIdx = 0;
     for (const auto& robot : r.robots)
@@ -489,12 +489,12 @@ static inline void cpu_fill_hits(CpuState& s, const RunConfig& r,
     auto tFill0 = std::chrono::steady_clock::now();
     for (const auto& robot : r.robots) {
         for (size_t li = 0; li < robot.lidars.size(); ++li, ++globalLidarIdx) {
-            GrcaLidar& entry = s.lidars[globalLidarIdx];
+            IrcaLidar& entry = s.lidars[globalLidarIdx];
             size_t n = entry.hitPoints.size();
             for (size_t i = 0; i < n; ++i, ++hitIdx) {
                 const HitPoint& h = entry.hitPoints[i];
                 const float3&   d = entry.worldDirs[i];
-                GrcaHit& gh = hits[hitIdx];
+                IrcaHit& gh = hits[hitIdx];
                 gh.dx = d.x; gh.dy = d.y; gh.dz = d.z;
                 if (h.dist < FLT_MAX_VAL) {
                     gh.dist = h.dist;

@@ -105,7 +105,7 @@ def main() -> None:
     parser.add_argument("--interval", type=int, default=10,
                         help="Poll interval in seconds (default: 10)")
     parser.add_argument("--repo", type=str, default=".",
-                        help="Path to the GRCA repo root (default: .)")
+                        help="Path to the IRCA repo root (default: .)")
     args = parser.parse_args()
 
     try:

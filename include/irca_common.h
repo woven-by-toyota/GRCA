@@ -4,7 +4,7 @@
 
 // =============================================================================
 // Vec3  –  plain 3-float vector. Used in Pose so backends without float3
-//          (e.g. CUDA, which has its own float3) can include grca_common.h
+//          (e.g. CUDA, which has its own float3) can include irca_common.h
 //          without a type conflict.
 // =============================================================================
 struct Vec3 {
@@ -72,7 +72,7 @@ struct RobotCfg {
 // =============================================================================
 // RunConfig  –  unified configuration passed from main.cpp to every backend.
 //
-// CUDA limits (from GRCA_CUDA.cu defines):
+// CUDA limits (from IRCA_CUDA.cu defines):
 //   MAX_ROBOT_COUNT     =  8  robots
 //   MAX_LIDAR_COUNT     =  4  lidars per robot
 //   MAX_LIDAR_RAY_COUNT = 524288  rays per robot (shared across all its lidars)
@@ -82,7 +82,7 @@ constexpr int MESH_VIS_HEAT = 4;
 
 struct RunConfig {
     std::string output;                 // CSV prefix; files written as <output>_rR_lL.csv
-    std::string backend = "grca-cpu";
+    std::string backend = "irca-cpu";
 
     std::vector<RobotCfg> robots;       // all robots with their lidars
     std::vector<StaticMesh>  static_meshes;  // static .obj meshes (fixed position)
@@ -112,7 +112,7 @@ struct RunConfig {
     int         embree_rebuild_after_frames = 0;
     bool        embree_compaction = false;
     int         embree_packet_size = 16;  // 1, 4, 8, or 16
-    int         grca_cpu_packet_size = 16; // 1, 4, 8, or 16
+    int         irca_cpu_packet_size = 16; // 1, 4, 8, or 16
 
     // TinyBVH backends — same semantics as embree_rebuild_after_frames
     int         tinybvh_cpu_rebuild_after_frames = 0;
@@ -123,7 +123,7 @@ struct RunConfig {
     // Visualizer (viewer) control
     bool visualizer_on  = false;          // true = open viewer window
     int  mesh_vis_on    = 0;              // 0 = off, 1 = wireframe, 2 = solid + wireframe, 3 = flat JSON color,
-                                          // 4 = heat map of rays tested per triangle (grca-cpu / grca-cuda)
+                                          // 4 = heat map of rays tested per triangle (irca-cpu / irca-cuda)
     bool cone_vis_on    = false;          // true = render lidar channel cones
     int  vis_window_w   = 1000;           // viewer window size in pixels (PNG captures use it)
     int  vis_window_h   = 1000;
@@ -137,13 +137,13 @@ struct RunConfig {
 struct Tri3 { float v[3][3]; };
 
 // =============================================================================
-// GrcaHit  –  per-ray result, one entry per lidar ray.
+// IrcaHit  –  per-ray result, one entry per lidar ray.
 //
 // Both hits and misses are always present:
 //   hits:  dist = actual distance,  hx/hy/hz = hit world position
 //   misses: dist = range_max,       hx/hy/hz = origin + dir * range_max
 // =============================================================================
-struct GrcaHit {
+struct IrcaHit {
     float dx, dy, dz;   // ray direction (unit vector)
     float dist;         // hit distance, or range_max on miss
     float hx, hy, hz;   // hit world-space position

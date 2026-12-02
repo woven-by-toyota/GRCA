@@ -1,9 +1,9 @@
 // =============================================================================
 // embree.cpp
-// Intel Embree 4 backend for GRCA – single-threaded BVH ray casting.
+// Intel Embree 4 backend for IRCA – single-threaded BVH ray casting.
 //
 // Mirrors the optix.cu init/frame/destroy pattern so it can be swapped in
-// via --backend embree.  Intended for head-to-head comparison with GRCA_CPU.
+// via --backend embree.  Intended for head-to-head comparison with IRCA_CPU.
 //
 // Ray direction formula matches optix_device.cu exactly:
 //   dir = normalize((cosH * fwd + sinH * right) * cosV + sinV * up)
@@ -182,7 +182,7 @@ EmbreeState* init_embree(const RunConfig&          cfg,
 void run_embree_frame(EmbreeState*              s,
                       const RunConfig&          cfg,
                       const std::vector<Tri3>& tris,
-                      std::vector<GrcaHit>&     hits,
+                      std::vector<IrcaHit>&     hits,
                       FrameTimings&              t)
 {
     // ---- Dynamic data upload -----------------------------------------------
@@ -281,7 +281,7 @@ void run_embree_frame(EmbreeState*              s,
                         rtcIntersect4(kV4, s->scene, &rh, &args);
                         const size_t base = offset + (size_t)vi * hnum + hi;
                         for (int j = 0; j < 4; ++j) {
-                            GrcaHit& g = hits[base + j];
+                            IrcaHit& g = hits[base + j];
                             g.dx = rh.ray.dir_x[j]; g.dy = rh.ray.dir_y[j]; g.dz = rh.ray.dir_z[j];
                             g.dist = (rh.hit.geomID[j] != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar[j] : lc.range_max;
                         }
@@ -297,7 +297,7 @@ void run_embree_frame(EmbreeState*              s,
                         rh.hit.geomID = RTC_INVALID_GEOMETRY_ID; rh.hit.primID = RTC_INVALID_GEOMETRY_ID;
                         rh.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
                         rtcIntersect1(s->scene, &rh, &args);
-                        GrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
+                        IrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
                         g.dx = rh.ray.dir_x; g.dy = rh.ray.dir_y; g.dz = rh.ray.dir_z;
                         g.dist = (rh.hit.geomID != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar : lc.range_max;
                     }
@@ -329,7 +329,7 @@ void run_embree_frame(EmbreeState*              s,
                         rtcIntersect8(kV8, s->scene, &rh, &args);
                         const size_t base = offset + (size_t)vi * hnum + hi;
                         for (int j = 0; j < 8; ++j) {
-                            GrcaHit& g = hits[base + j];
+                            IrcaHit& g = hits[base + j];
                             g.dx = rh.ray.dir_x[j]; g.dy = rh.ray.dir_y[j]; g.dz = rh.ray.dir_z[j];
                             g.dist = (rh.hit.geomID[j] != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar[j] : lc.range_max;
                         }
@@ -345,7 +345,7 @@ void run_embree_frame(EmbreeState*              s,
                         rh.hit.geomID = RTC_INVALID_GEOMETRY_ID; rh.hit.primID = RTC_INVALID_GEOMETRY_ID;
                         rh.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
                         rtcIntersect1(s->scene, &rh, &args);
-                        GrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
+                        IrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
                         g.dx = rh.ray.dir_x; g.dy = rh.ray.dir_y; g.dz = rh.ray.dir_z;
                         g.dist = (rh.hit.geomID != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar : lc.range_max;
                     }
@@ -377,7 +377,7 @@ void run_embree_frame(EmbreeState*              s,
                         rtcIntersect16(kV16, s->scene, &rh, &args);
                         const size_t base = offset + (size_t)vi * hnum + hi;
                         for (int j = 0; j < 16; ++j) {
-                            GrcaHit& g = hits[base + j];
+                            IrcaHit& g = hits[base + j];
                             g.dx = rh.ray.dir_x[j]; g.dy = rh.ray.dir_y[j]; g.dz = rh.ray.dir_z[j];
                             g.dist = (rh.hit.geomID[j] != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar[j] : lc.range_max;
                         }
@@ -393,7 +393,7 @@ void run_embree_frame(EmbreeState*              s,
                         rh.hit.geomID = RTC_INVALID_GEOMETRY_ID; rh.hit.primID = RTC_INVALID_GEOMETRY_ID;
                         rh.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
                         rtcIntersect1(s->scene, &rh, &args);
-                        GrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
+                        IrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
                         g.dx = rh.ray.dir_x; g.dy = rh.ray.dir_y; g.dz = rh.ray.dir_z;
                         g.dist = (rh.hit.geomID != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar : lc.range_max;
                     }
@@ -417,7 +417,7 @@ void run_embree_frame(EmbreeState*              s,
                         rh.hit.geomID = RTC_INVALID_GEOMETRY_ID; rh.hit.primID = RTC_INVALID_GEOMETRY_ID;
                         rh.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
                         rtcIntersect1(s->scene, &rh, &args);
-                        GrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
+                        IrcaHit& g = hits[offset + (size_t)vi * hnum + hi];
                         g.dx = rh.ray.dir_x; g.dy = rh.ray.dir_y; g.dz = rh.ray.dir_z;
                         g.dist = (rh.hit.geomID != RTC_INVALID_GEOMETRY_ID) ? rh.ray.tfar : lc.range_max;
                     }
@@ -443,7 +443,7 @@ void run_embree_frame(EmbreeState*              s,
         for (const auto& lc : robot.lidars) {
             const size_t num_rays = (size_t)lc.hnum * lc.vnum;
             for (size_t i = fillOffset; i < fillOffset + num_rays; ++i) {
-                GrcaHit& ghit = hits[i];
+                IrcaHit& ghit = hits[i];
                 ghit.hx = lc.w_pose.pos.x + ghit.dx * ghit.dist;
                 ghit.hy = lc.w_pose.pos.y + ghit.dy * ghit.dist;
                 ghit.hz = lc.w_pose.pos.z + ghit.dz * ghit.dist;

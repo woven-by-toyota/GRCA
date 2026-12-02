@@ -22,7 +22,7 @@
 
     "batches": [
         {
-            "backend": "grca-cpu",
+            "backend": "irca-cpu",
             "lidar_sim_rate": 100.0,
             "active_test": "orbit_pairs_test",
             "orbit_pairs_test": {

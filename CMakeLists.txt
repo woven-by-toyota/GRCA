@@ -1,6 +1,6 @@
 
 cmake_minimum_required(VERSION 3.18)
-project(grca LANGUAGES C CXX)
+project(irca LANGUAGES C CXX)
 
 # Vulkan CSV Viewer
 find_package(PkgConfig REQUIRED)
@@ -134,51 +134,51 @@ endif()
 # =============================================================================
 # Sources (no duplicates, all explicit)
 # =============================================================================
-set(GRCA_SOURCES
+set(IRCA_SOURCES
   main.cpp
-  cpp/GRCA_CPU.cpp
+  cpp/IRCA_CPU.cpp
   cpp/hit_viewer.cpp
   cpp/vk_common.cpp
 )
 
 if(HAVE_CUDA)
-  list(APPEND GRCA_SOURCES cuda/GRCA_CUDA.cu)
+  list(APPEND IRCA_SOURCES cuda/IRCA_CUDA.cu)
 endif()
 
 if(HAVE_OPTIX)
-  list(APPEND GRCA_SOURCES optix_cuda/optix.cu)
+  list(APPEND IRCA_SOURCES optix_cuda/optix.cu)
   if(HAVE_CUDA)
-    list(APPEND GRCA_SOURCES cpp/hybrid_gpu.cpp)
+    list(APPEND IRCA_SOURCES cpp/hybrid_gpu.cpp)
   endif()
 endif()
 
 if(HAVE_EMBREE)
-  list(APPEND GRCA_SOURCES cpp/embree.cpp)
-  list(APPEND GRCA_SOURCES cpp/hybrid_cpu.cpp)
+  list(APPEND IRCA_SOURCES cpp/embree.cpp)
+  list(APPEND IRCA_SOURCES cpp/hybrid_cpu.cpp)
 endif()
 
 if(HAVE_TINYBVH)
-  list(APPEND GRCA_SOURCES cpp/tinybvh_backends.cpp)
+  list(APPEND IRCA_SOURCES cpp/tinybvh_backends.cpp)
   if(HAVE_CUDA)
-    list(APPEND GRCA_SOURCES cuda/tinybvh_kernels.cu)
+    list(APPEND IRCA_SOURCES cuda/tinybvh_kernels.cu)
   endif()
 endif()
 
 # =============================================================================
 # Main executable
 # =============================================================================
-add_executable(grca ${GRCA_SOURCES})
+add_executable(irca ${IRCA_SOURCES})
 
 if(_SHADER_COMPILER)
-  add_dependencies(grca shaders)
+  add_dependencies(irca shaders)
 endif()
 
-target_include_directories(grca PRIVATE
+target_include_directories(irca PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/third_party"   # nlohmann/  → <nlohmann/json.hpp>, tiny_obj_loader.h
 )
 
-target_compile_definitions(grca PRIVATE
+target_compile_definitions(irca PRIVATE
   $<$<BOOL:${HAVE_CUDA}>:HAVE_CUDA>
   $<$<BOOL:${HAVE_OPTIX}>:HAVE_OPTIX>
   $<$<BOOL:${HAVE_EMBREE}>:HAVE_EMBREE>
@@ -186,16 +186,16 @@ target_compile_definitions(grca PRIVATE
 )
 
 # C++ compile options
-target_compile_options(grca PRIVATE
+target_compile_options(irca PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:$<$<CXX_COMPILER_ID:GNU,Clang>:-O3;-march=native;-ffast-math;-funroll-loops;-Wall;-Wextra>>
   $<$<COMPILE_LANGUAGE:CXX>:$<$<CXX_COMPILER_ID:MSVC>:/O2;/fp:fast;/W3>>
   $<$<COMPILE_LANGUAGE:CUDA>:--use_fast_math;-O3>
 )
 
 if(HAVE_CUDA)
-  # Determine CUDA architecture once; reuse for grca and grca_simd.
+  # Determine CUDA architecture once; reuse for irca and irca_simd.
   if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24")
-    set(_GRCA_CUDA_ARCH native)
+    set(_IRCA_CUDA_ARCH native)
   else()
     find_program(NVIDIA_SMI nvidia-smi)
     if(NVIDIA_SMI)
@@ -207,38 +207,38 @@ if(HAVE_CUDA)
         RESULT_VARIABLE _smi_result
       )
       if(_smi_result EQUAL 0 AND _gpu_cap MATCHES "^[0-9]+\\.[0-9]+$")
-        string(REPLACE "." "" _GRCA_CUDA_ARCH "${_gpu_cap}")
+        string(REPLACE "." "" _IRCA_CUDA_ARCH "${_gpu_cap}")
       else()
         message(STATUS "nvidia-smi returned unexpected output — defaulting CUDA_ARCHITECTURES to 86")
-        set(_GRCA_CUDA_ARCH 86)
+        set(_IRCA_CUDA_ARCH 86)
       endif()
     else()
-      set(_GRCA_CUDA_ARCH 86)
+      set(_IRCA_CUDA_ARCH 86)
     endif()
   endif()
 
-  set_property(TARGET grca PROPERTY CUDA_SEPARABLE_COMPILATION ON)
-  set_property(TARGET grca PROPERTY CUDA_ARCHITECTURES ${_GRCA_CUDA_ARCH})
+  set_property(TARGET irca PROPERTY CUDA_SEPARABLE_COMPILATION ON)
+  set_property(TARGET irca PROPERTY CUDA_ARCHITECTURES ${_IRCA_CUDA_ARCH})
 endif()
 
 
 if(HAVE_OPTIX)
-  target_include_directories(grca PRIVATE "${OPTIX_INCLUDE_DIR}")
+  target_include_directories(irca PRIVATE "${OPTIX_INCLUDE_DIR}")
   # OptiX uses the CUDA driver API (cuCtxGetCurrent etc.) — link the driver stub
-  target_link_libraries(grca PRIVATE CUDA::cuda_driver)
+  target_link_libraries(irca PRIVATE CUDA::cuda_driver)
 endif()
 
 if(HAVE_EMBREE)
   if(embree_FOUND)
-    target_link_libraries(grca PRIVATE embree)
+    target_link_libraries(irca PRIVATE embree)
   else()
-    target_include_directories(grca PRIVATE "${EMBREE_INCLUDE_DIR}")
-    target_link_libraries(grca PRIVATE "${EMBREE_LIBRARY}")
+    target_include_directories(irca PRIVATE "${EMBREE_INCLUDE_DIR}")
+    target_link_libraries(irca PRIVATE "${EMBREE_LIBRARY}")
   endif()
 endif()
 
-# Always link Vulkan and GLFW for grca (needed for hit_viewer)
-target_link_libraries(grca PRIVATE Vulkan::Vulkan glfw)
+# Always link Vulkan and GLFW for irca (needed for hit_viewer)
+target_link_libraries(irca PRIVATE Vulkan::Vulkan glfw)
 
 # =============================================================================
 # OptiX device PTX  (compiled separately, deployed next to the binary)
@@ -252,13 +252,13 @@ if(HAVE_OPTIX)
     "${OPTIX_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/optix_cuda"
   )
-  add_custom_command(TARGET grca POST_BUILD
+  add_custom_command(TARGET irca POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_OBJECTS:optix_device>
-      $<TARGET_FILE_DIR:grca>/optix_device.ptx
-    COMMENT "Deploying optix_device.ptx alongside grca binary"
+      $<TARGET_FILE_DIR:irca>/optix_device.ptx
+    COMMENT "Deploying optix_device.ptx alongside irca binary"
   )
-  add_dependencies(grca optix_device)
+  add_dependencies(irca optix_device)
 
   # Custom-IS PTX (software Möller–Trumbore, no RT-core triangle intersection)
   add_library(optix_custom_device OBJECT optix_cuda/optix_custom_device.cu)
@@ -269,31 +269,31 @@ if(HAVE_OPTIX)
     "${OPTIX_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/optix_cuda"
   )
-  add_custom_command(TARGET grca POST_BUILD
+  add_custom_command(TARGET irca POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_OBJECTS:optix_custom_device>
-      $<TARGET_FILE_DIR:grca>/optix_custom_device.ptx
-    COMMENT "Deploying optix_custom_device.ptx alongside grca binary"
+      $<TARGET_FILE_DIR:irca>/optix_custom_device.ptx
+    COMMENT "Deploying optix_custom_device.ptx alongside irca binary"
   )
-  add_dependencies(grca optix_custom_device)
+  add_dependencies(irca optix_custom_device)
 endif()
 
 # =============================================================================
 # Summary
 # =============================================================================
 message(STATUS "")
-message(STATUS "=== GRCA build configuration ===")
+message(STATUS "=== IRCA build configuration ===")
 message(STATUS "  Build type : ${CMAKE_BUILD_TYPE}")
 message(STATUS "  CPU backend: ON (always)")
 message(STATUS "  CUDA backend: ${HAVE_CUDA}")
 message(STATUS "  OptiX backend: ${HAVE_OPTIX}")
 message(STATUS "  Embree backend: ${HAVE_EMBREE}")
 message(STATUS "  TinyBVH CPU+GPU backend: ${HAVE_TINYBVH}")
-message(STATUS "  Hybrid-CPU backend (Embree+GRCA): ${HAVE_EMBREE}")
+message(STATUS "  Hybrid-CPU backend (Embree+IRCA): ${HAVE_EMBREE}")
 if(HAVE_OPTIX AND HAVE_CUDA)
-  message(STATUS "  Hybrid-GPU backend (OptiX+GRCA): ON")
+  message(STATUS "  Hybrid-GPU backend (OptiX+IRCA): ON")
 else()
-  message(STATUS "  Hybrid-GPU backend (OptiX+GRCA): OFF (requires CUDA + OptiX)")
+  message(STATUS "  Hybrid-GPU backend (OptiX+IRCA): OFF (requires CUDA + OptiX)")
 endif()
 message(STATUS "  Visualiser (GLFW): ON (always)")
 message(STATUS "================================")

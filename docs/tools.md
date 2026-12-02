@@ -13,7 +13,7 @@ Back to the [README](../README.md).
 
 ## Interactive controls (visualizer)
 
-`grca` (Hit Viewer) and `csv_viewer` use an FPS free-roam camera. Keys marked *Hit Viewer only* are not handled by `csv_viewer`:
+`irca` (Hit Viewer) and `csv_viewer` use an FPS free-roam camera. Keys marked *Hit Viewer only* are not handled by `csv_viewer`:
 
 | Input | Action |
 |-------|--------|
@@ -59,7 +59,7 @@ make run-csv-compare tol=0.001 match=98 a.csv b.csv
 
 ## `csv_viewer`
 
-Vulkan-based 3D visualizer for hit-point CSVs with the columns `dx,dy,dz,dist,hx,hy,hz` (e.g. the Unity version's `Assets/hits_grca.csv`). See [Interactive controls](#interactive-controls-visualizer).
+Vulkan-based 3D visualizer for hit-point CSVs with the columns `dx,dy,dz,dist,hx,hy,hz` (e.g. the Unity version's `Assets/hits_irca.csv`). See [Interactive controls](#interactive-controls-visualizer).
 
 ```bash
 make run-csv-viewer hits.csv
@@ -77,6 +77,6 @@ python3 poll_upload_results.py --interval 100 --repo .
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--interval` | `10` | Poll interval in seconds |
-| `--repo` | `.` | Path to the GRCA repo root |
+| `--repo` | `.` | Path to the [I]RCA repo root |
 
 Start it in a separate terminal before (or during) a benchmark run. It will ignore any `.zip` files that already exist when it starts, and only commit new ones as they appear. After each commit it runs `git stash`, `git pull --rebase`, and `git stash pop` before `git push`, so it touches the working tree of the repo it runs in.

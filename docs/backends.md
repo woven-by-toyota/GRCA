@@ -7,9 +7,9 @@ Back to the [README](../README.md).
 ## Table of Contents
 
 1. [Backend aliases](#backend-aliases)
-2. [GRCA CPU](#grca-cpu)
-   - [GRCA-CPU packet size](#grca-cpu-packet-size)
-3. [GRCA CUDA](#grca-cuda)
+2. [[I]RCA CPU](#irca-cpu)
+   - [[I]RCA-CPU packet size](#irca-cpu-packet-size)
+3. [[I]RCA CUDA](#irca-cuda)
 4. [OptiX](#optix)
    - [Custom intersection (CRTI)](#custom-intersection-crti)
 5. [Embree](#embree)
@@ -26,27 +26,27 @@ Group aliases expand to multiple dedicated backends. Only backends compiled into
 
 | Alias | Expands to |
 |-------|-----------|
-| `grca` | `grca-cpu` + `grca-cuda` |
+| `irca` | `irca-cpu` + `irca-cuda` |
 | `hybrid` | `hybrid-cpu` + `hybrid-gpu` |
-| `all` | `grca-cpu` + `grca-cuda` + `optix` + `embree` |
+| `all` | `irca-cpu` + `irca-cuda` + `optix` + `embree` |
 | `all_t` | everything in `all` + `tinybvh-cpu` + `tinybvh-gpu` |
 | `all_h` | everything in `all` + `hybrid-cpu` + `hybrid-gpu` |
-| `cpu` | `grca-cpu` + `embree` |
-| `cpu_t` | `grca-cpu` + `embree` + `tinybvh-cpu` |
-| `cpu_h` | `grca-cpu` + `embree` + `hybrid-cpu` |
-| `gpu` | `grca-cuda` + `optix` |
-| `gpu_t` | `grca-cuda` + `optix` + `tinybvh-gpu` |
-| `gpu_h` | `grca-cuda` + `optix` + `hybrid-gpu` |
-| `gpu-all` | `grca-cuda` + `optix` + `optix-crti` |
+| `cpu` | `irca-cpu` + `embree` |
+| `cpu_t` | `irca-cpu` + `embree` + `tinybvh-cpu` |
+| `cpu_h` | `irca-cpu` + `embree` + `hybrid-cpu` |
+| `gpu` | `irca-cuda` + `optix` |
+| `gpu_t` | `irca-cuda` + `optix` + `tinybvh-gpu` |
+| `gpu_h` | `irca-cuda` + `optix` + `hybrid-gpu` |
+| `gpu-all` | `irca-cuda` + `optix` + `optix-crti` |
 | `bvh` | `embree` + `optix` |
 | `bvh_t` | `embree` + `optix` + `tinybvh-cpu` + `tinybvh-gpu` |
 
 
-## GRCA CPU
+## [I]RCA CPU
 
 Triangle-out span-prediction algorithm, single-threaded. Built with `-O3 -march=native -ffast-math -funroll-loops`.
 
-### GRCA-CPU packet size
+### [I]RCA-CPU packet size
 
 Controls the SIMD width used in the SAT inner loop (Möller–Trumbore tests of multiple rays against one triangle simultaneously). Set with `cpu.packet_size` in the test config:
 
@@ -57,13 +57,13 @@ Controls the SIMD width used in the SAT inner loop (Möller–Trumbore tests of 
 | `4` | 4 rays / iter | SSE4.1 `__m128` | |
 | `1` | scalar | — | |
 
-The backend label and output file prefix reflect the configured width: `GRCA_cpu_vec16`, `GRCA_cpu_vec8`, `GRCA_cpu_vec4`, `GRCA_cpu_vec1`. The SAT/BAT thresholds for GRCA-CPU are `cpu.sat_max_sweep_diff` and `cpu.sat_max_channel_diff` (default 64; see [CUDA options](configuration.md#cuda-options-cuda---)).
+The backend label and output file prefix reflect the configured width: `IRCA_cpu_vec16`, `IRCA_cpu_vec8`, `IRCA_cpu_vec4`, `IRCA_cpu_vec1`. The SAT/BAT thresholds for [I]RCA-CPU are `cpu.sat_max_sweep_diff` and `cpu.sat_max_channel_diff` (default 64; see [CUDA options](configuration.md#cuda-options-cuda---)).
 
 > **`16` vs `8`**: both use AVX2 (`__m256`) — no AVX-512 on Alder Lake. The 16-wide path processes two independent batches of 8 per outer iteration, letting the CPU interleave them for better ILP. The SIMD paths are used for the ray sweeps of both SAT and BAT triangles, on sequential (non-wraparound) ray rows; wraparound rows fall back to scalar regardless of the setting.
 
-## GRCA CUDA
+## [I]RCA CUDA
 
-Triangle-out span-prediction algorithm on the GPU (no BVH); GRCA<sub>GPU</sub> in the paper. Dynamic mesh vertices are re-uploaded via `cudaMemcpy` each frame.
+Triangle-out span-prediction algorithm on the GPU (no BVH); [I]RCA<sub>GPU</sub> in the paper. Dynamic mesh vertices are re-uploaded via `cudaMemcpy` each frame.
 
 The early pass appends BAT (big-appearing) triangles to a fixed-capacity deferred `TriRay` buffer (default 800,000 entries × 212 bytes ≈ **170 MB**; set the capacity with the top-level `bat_capacity`). Each entry stores the triangle index, per-LiDAR-origin channel span (`vFromIdToId`), per-LiDAR-origin closest-vertex distance, and per-LiDAR-origin flags (origin mask, cone-apex hit state, CW/CCW winding). The late pass reads these directly — no early-pass work is repeated.
 
@@ -75,10 +75,10 @@ The early pass appends BAT (big-appearing) triangles to a fixed-capacity deferre
 After the benchmark ZIP is written:
 ```
 === Max VRAM per batch ===
-  run0/batch0/grca-cuda                    +2156.7 MB (total: 2898.0 MB)
+  run0/batch0/irca-cuda                    +2156.7 MB (total: 2898.0 MB)
   run0/batch1/optix                       +3450.2 MB (total: 4185.8 MB)
 ```
-All deltas are relative to the VRAM in use just before the backend is initialised. The "Max VRAM per batch" summary covers `grca-cuda`, `optix`, and `optix-crti`.
+All deltas are relative to the VRAM in use just before the backend is initialised. The "Max VRAM per batch" summary covers `irca-cuda`, `optix`, and `optix-crti`.
 
 ## OptiX
 
@@ -86,7 +86,7 @@ Hardware ray tracing via NVIDIA OptiX 9.1. Requires CUDA. One GAS is built over 
 
 ### Custom intersection (CRTI)
 
-`optix-crti` is a separate backend that uses software Möller–Trumbore triangle intersection on CUDA shader processors while keeping RT-core BVH traversal. Select it with `"backend": "optix-crti"` in a batch, or with the `gpu-all` alias to run it alongside GRCA-CUDA and `optix`. It reads the same `optix` section of the test file:
+`optix-crti` is a separate backend that uses software Möller–Trumbore triangle intersection on CUDA shader processors while keeping RT-core BVH traversal. Select it with `"backend": "optix-crti"` in a batch, or with the `gpu-all` alias to run it alongside [I]RCA-CUDA and `optix`. It reads the same `optix` section of the test file:
 
 ```json
 {
@@ -115,7 +115,7 @@ Hardware ray tracing via NVIDIA OptiX 9.1. Requires CUDA. One GAS is built over 
 
 ## Embree
 
-Intel Embree 4.4.0, CPU ray tracing with SIMD packets. Runs single-threaded (`rtcNewDevice("threads=1,start_threads=0")`), like GRCA-CPU. Static and dynamic triangles are two separate geometries in one scene; when dynamic geometry exists the scene uses `RTC_SCENE_FLAG_DYNAMIC | RTC_SCENE_FLAG_ROBUST` and `LOW` scene build quality, and only the dynamic geometry is updated each frame.
+Intel Embree 4.4.0, CPU ray tracing with SIMD packets. Runs single-threaded (`rtcNewDevice("threads=1,start_threads=0")`), like [I]RCA-CPU. Static and dynamic triangles are two separate geometries in one scene; when dynamic geometry exists the scene uses `RTC_SCENE_FLAG_DYNAMIC | RTC_SCENE_FLAG_ROBUST` and `LOW` scene build quality, and only the dynamic geometry is updated each frame.
 
 ### BVH update mode (OptiX and Embree)
 
@@ -198,7 +198,7 @@ Software BVH ray tracer on GPU. BVH is built and refitted on CPU by tinybvh, the
 4. Upload nodes to GPU (2 × `float4` per node = 32 bytes, matching `tinybvh::BVH::BVHNode`)
 5. Pack ray origins and directions and upload to GPU (6 floats per ray)
 6. Launch CUDA kernel: each thread traces one ray via iterative stack-based BVH traversal (Möller–Trumbore intersection, two-sided)
-7. Readback hit distances and fill `GrcaHit` structs on CPU
+7. Readback hit distances and fill `IrcaHit` structs on CPU
 
 **Timing breakdown** (tinybvh-gpu is CPU-bound on rebuild):
 
@@ -219,21 +219,21 @@ Requires CUDA. Backend label examples: `TinyBVH_gpu_rb`, `TinyBVH_gpu_rf`, `Tiny
 Splits the scene at `staticTriCount` and runs two sub-backends one after the other each frame (static pass, then dynamic pass):
 
 - **Static geometry** → Embree BVH (all rays, static tris only). The BVH is built once at init (`HIGH` quality) and never updated, since the static pass has no dynamic geometry.
-- **Dynamic geometry** → GRCA-CPU two-pass angular filter (all rays, dynamic tris only).
+- **Dynamic geometry** → [I]RCA-CPU two-pass angular filter (all rays, dynamic tris only).
 - **Merge** — per-ray: the closer of the two hit distances wins.
 
 **Key points:**
-- The `cpu` and `embree` sections of the test file are **not applied** to `hybrid-cpu` (they are only read for the `grca-cpu` and `embree` backends), so it always runs with the defaults: packet size 16 for both passes and SAT/BAT thresholds 64/64.
+- The `cpu` and `embree` sections of the test file are **not applied** to `hybrid-cpu` (they are only read for the `irca-cpu` and `embree` backends), so it always runs with the defaults: packet size 16 for both passes and SAT/BAT thresholds 64/64.
 - Requires Embree (`HAVE_EMBREE`).
 
-**Backend label:** always `Hybrid_cpu_Embree_vec16_rf_GRCA_vec16` (the format is `Hybrid_cpu_Embree_vec<embree packet>_rf_GRCA_vec<cpu packet>`).
+**Backend label:** always `Hybrid_cpu_Embree_vec16_rf_IRCA_vec16` (the format is `Hybrid_cpu_Embree_vec<embree packet>_rf_IRCA_vec<cpu packet>`).
 
 **Timing fields:**
 
 | Field | Source |
 |-------|--------|
 | `ms_lidar_sim_cpu` | Whole frame, both passes (wall time around the backend call) |
-| `ms_trace_cpu` | GRCA-CPU pass only |
+| `ms_trace_cpu` | [I]RCA-CPU pass only |
 | `ms_trace_gpu` | Always 0: it is copied from Embree's `ms_trace_gpu`, but Embree reports its trace time in `ms_trace_cpu`, which is not carried over |
 | `ms_bvh_rebuild_cpu`, `ms_bvh_refit_cpu` | Sum from both sub-backends (0 for the static Embree pass) |
 | `ms_dynamic_upload` | Sum from both sub-backends |
@@ -243,26 +243,26 @@ Splits the scene at `staticTriCount` and runs two sub-backends one after the oth
 Splits the scene at `staticTriCount` and runs two sub-backends one after the other each frame (static pass, then dynamic pass):
 
 - **Static geometry** → OptiX RT cores (all rays, static tris only). The acceleration structure is built once at init and never updated, since the static pass has no dynamic geometry.
-- **Dynamic geometry** → GRCA-CUDA early + late pass (all rays, dynamic tris only). All dynamic triangles are re-uploaded to GPU each frame (`staticTriCount = 0` from GRCA-CUDA's perspective).
+- **Dynamic geometry** → [I]RCA-CUDA early + late pass (all rays, dynamic tris only). All dynamic triangles are re-uploaded to GPU each frame (`staticTriCount = 0` from [I]RCA-CUDA's perspective).
 - **Merge** — per-ray: the closer of the two hit distances wins. Done on CPU after both readbacks complete.
 
 **Key points:**
 - `bvh_rebuild_after_frames` in the `optix` config section has no effect on `hybrid-gpu`.
-- The GRCA-CUDA sub-backend respects all `cuda` config options (`sat_max_*_diff`, `debug`).
+- The [I]RCA-CUDA sub-backend respects all `cuda` config options (`sat_max_*_diff`, `debug`).
 - Requires CUDA + OptiX (`HAVE_OPTIX && HAVE_CUDA`).
-- Both OptiX and GRCA-CUDA hold their own GPU allocations simultaneously; `hybrid-gpu` is not included in the "Max VRAM per batch" summary.
+- Both OptiX and [I]RCA-CUDA hold their own GPU allocations simultaneously; `hybrid-gpu` is not included in the "Max VRAM per batch" summary.
 
-**Backend label:** `Hybrid_gpu_Optix_rf_GRCA_cuda`.
+**Backend label:** `Hybrid_gpu_Optix_rf_IRCA_cuda`.
 
-**Run order within group aliases:** `all_h` runs `optix → grca-cuda → hybrid-gpu`, then `embree → grca-cpu → hybrid-cpu`, so each hybrid result appears immediately after its component backends in the benchmark CSV; `gpu_h` and `cpu_h` run the GPU and CPU halves respectively.
+**Run order within group aliases:** `all_h` runs `optix → irca-cuda → hybrid-gpu`, then `embree → irca-cpu → hybrid-cpu`, so each hybrid result appears immediately after its component backends in the benchmark CSV; `gpu_h` and `cpu_h` run the GPU and CPU halves respectively.
 
 **Timing fields:**
 
 | Field | Source |
 |-------|--------|
-| `ms_trace_gpu` | Sum: OptiX trace + GRCA-CUDA trace |
+| `ms_trace_gpu` | Sum: OptiX trace + [I]RCA-CUDA trace |
 | `ms_bvh_rebuild_gpu`, `ms_bvh_refit_gpu` | OptiX static pass only (0, since it is never updated) |
 | `ms_dynamic_upload` | Sum from both sub-backends |
-| `ms_readback_cpu` | Sum: OptiX + GRCA-CUDA readbacks |
-| `ms_lidar_sim_gpu` | Sum: OptiX + GRCA-CUDA GPU sim time |
-| `num_bat`, `num_early_t`, `num_rtic` | GRCA-CUDA dynamic pass only |
+| `ms_readback_cpu` | Sum: OptiX + [I]RCA-CUDA readbacks |
+| `ms_lidar_sim_gpu` | Sum: OptiX + [I]RCA-CUDA GPU sim time |
+| `num_bat`, `num_early_t`, `num_rtic` | [I]RCA-CUDA dynamic pass only |

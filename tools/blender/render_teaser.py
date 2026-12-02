@@ -1,4 +1,4 @@
-"""Path-traced (Blender Cycles) render of a GRCA teaser preset, from the viewer's exact camera.
+"""Path-traced (Blender Cycles) render of a IRCA teaser preset, from the viewer's exact camera.
 
     blender -b --factory-startup -P tools/blender/render_teaser.py -- \
         --preset presets/benchmark_config_vis_teaser_SanMiguel.json --out render.png [options]
@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
-ap.add_argument("--grca", default=ROOT, help="GRCA root (scene and mesh paths resolve against it)")
+ap.add_argument("--irca", default=ROOT, help="IRCA root (scene and mesh paths resolve against it)")
 ap.add_argument("--preset", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--mesh-root", help="replace the leading 'mesh/' of scene OBJ paths with this folder")
@@ -58,7 +58,7 @@ sc = bpy.context.scene
 
 
 def rel(p):
-    return p if os.path.isabs(p) else os.path.join(a.grca, p)
+    return p if os.path.isabs(p) else os.path.join(a.irca, p)
 
 
 preset = json.load(open(rel(a.preset)))

@@ -1,14 +1,14 @@
 // =============================================================================
 // OptiX standalone driver
 //
-// Same inputs / outputs as GRCA_CUDA.cu but uses OptiX 7 BVH traversal instead
-// of the hand-rolled GRCA Early/Late-Pass kernels.
+// Same inputs / outputs as IRCA_CUDA.cu but uses OptiX 7 BVH traversal instead
+// of the hand-rolled IRCA Early/Late-Pass kernels.
 //
 // Build:
 //   make          # builds optix_device.ptx + optix CPU binary
 //   make clean    # removes build artefacts
 //
-// Usage (identical to grca_cuda):
+// Usage (identical to irca_cuda):
 //   ./optix <mesh.obj> [--hmin ..] [--hmax ..]
 //               [--hnum ..] [--vmin ..] [--vmax ..] [--vnum ..]
 //               [--rmin ..] [--rmax ..] [--px ..] [--py ..] [--pz ..]
@@ -273,13 +273,13 @@ static void buildRayOrigins(const RunConfig& r, RayOrigin* out,
 }
 
 // ---------------------------------------------------------------------------
-// Helper: convert raw GPU distance/direction buffers into GrcaHit vector.
+// Helper: convert raw GPU distance/direction buffers into IrcaHit vector.
 // ---------------------------------------------------------------------------
 static void fillHits(const float*     h_distances,
                      const float3*    h_directions,
                      size_t           total,
                      const RunConfig& cfg,
-                     std::vector<GrcaHit>& hits,
+                     std::vector<IrcaHit>& hits,
                      int& hitCount)
 {
     hits.resize(total);
@@ -291,7 +291,7 @@ static void fillHits(const float*     h_distances,
             for (size_t i = 0; i < num_rays; ++i, ++idx) {
                 float dist  = h_distances[idx];
                 float3 dir  = h_directions[idx];
-                GrcaHit& h   = hits[idx];
+                IrcaHit& h   = hits[idx];
                 h.dx = dir.x;
                 h.dy = dir.y;
                 h.dz = dir.z;
@@ -636,7 +636,7 @@ OptixState* init_optix(const RunConfig& r,
 void run_optix_frame(OptixState*              s,
                      const RunConfig&         cfg,
                      const std::vector<Tri3>& tris,
-                     std::vector<GrcaHit>&     hits,
+                     std::vector<IrcaHit>&     hits,
                      FrameTimings&              t)
 {
     // Decide once per frame whether to force a full rebuild in refit mode
@@ -803,7 +803,7 @@ void run_optix_frame(OptixState*              s,
         std::chrono::steady_clock::now() - tRead).count();
     t.mb_readback  = (double)(s->total_rays * (sizeof(float) + sizeof(float3))) / (1024.0 * 1024.0);
 
-    // ---- convert to GrcaHit -------------------------------------------------
+    // ---- convert to IrcaHit -------------------------------------------------
     auto tFill0 = std::chrono::steady_clock::now();
     fillHits(s->h_distances_pinned, s->h_directions_pinned, s->total_rays, cfg, hits, t.hit_count);
     t.ms_fillhits = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now() - tFill0).count();
@@ -850,7 +850,7 @@ void destroy_optix(OptixState* s)
 // ===========================================================================
 void run_optix(const RunConfig& cfg,
                const std::vector<Tri3>& tris,
-               std::vector<GrcaHit>& hits,
+               std::vector<IrcaHit>& hits,
                FrameTimings& t)
 {
     OptixState* state = init_optix(cfg, tris, 0, t);

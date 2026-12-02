@@ -59,7 +59,7 @@ bench-setup:
 	 echo 0 | sudo tee /sys/devices/system/cpu/cpufreq/boost > /dev/null 2>&1 || true
 
 run: all bench-setup
-	taskset -c 0 ./$(BUILD_DIR)/grca
+	taskset -c 0 ./$(BUILD_DIR)/irca
 
 run-csv-viewer:
 	@if [ -z "$(filter-out $@,$(MAKECMDGOALS))" ]; then \

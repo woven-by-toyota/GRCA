@@ -1,8 +1,8 @@
 #pragma once
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 #include <cstdint>
 
-// Opaque persistent CPU state. Full definition lives in GRCA_CPU.cpp.
+// Opaque persistent CPU state. Full definition lives in IRCA_CPU.cpp.
 struct CpuState;
 
 // One-time init: pre-computes per-lidar world-space ray direction grids.
@@ -11,12 +11,12 @@ CpuState* init_cpu(const RunConfig&     cfg,
                    const std::string&   backendstr,
                    FrameTimings&        t);
 
-// Per-frame GRCA: reset hit bins, process all triangles, build GrcaHit output.
+// Per-frame IRCA: reset hit bins, process all triangles, build IrcaHit output.
 // t receives ms_trace_cpu, hit_count.
 void run_cpu_frame(CpuState*                state,
                    const RunConfig&          cfg,
                    const std::vector<Tri3>& tris,
-                   std::vector<GrcaHit>&     hits,
+                   std::vector<IrcaHit>&     hits,
                    FrameTimings&              t);
 
 // Rays tested per triangle in the last frame, indexed like the tris passed to

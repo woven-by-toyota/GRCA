@@ -1,7 +1,7 @@
 
 // hit_viewer.h  –  Live GLFW / OpenGL 3.3 core point-cloud visualiser
 #pragma once
-#include "grca_common.h"
+#include "irca_common.h"
 #include <vector>
 
 // Opaque handle returned by vis_init().
@@ -14,7 +14,7 @@ VisState* vis_init(const RunConfig& cfg);
 // Upload this frame's hits and redraw.
 // hits is the flat vector produced by the backend (same layout as main.cpp writeCSV).
 // frame / sim_time are shown in the window title.
-void vis_update(VisState* vs, const std::vector<GrcaHit>& hits,
+void vis_update(VisState* vs, const std::vector<IrcaHit>& hits,
                 const RunConfig& cfg, int frame, float sim_time);
 
 // Returns false once the user closes the window (main loop should exit).

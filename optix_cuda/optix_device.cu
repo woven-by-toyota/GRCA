@@ -26,7 +26,7 @@ extern "C" __constant__ LaunchParams params;
 // ---------------------------------------------------------------------------
 // Raygen — one invocation per ray (hId, vId).
 //
-// Replicates the direction formula from UpdateLidarRays in GRCA_CUDA.cu:
+// Replicates the direction formula from UpdateLidarRays in IRCA_CUDA.cu:
 //   dir = normalize((cosH * forward + sinH * right) * cosV + sinV * up)
 // ---------------------------------------------------------------------------
 extern "C" __global__ void __raygen__lidar()
@@ -56,7 +56,7 @@ extern "C" __global__ void __raygen__lidar()
             (cosH * lc.forward.z + sinH * lc.right.z) * cosV + sinV * lc.up.z
         ));
 
-    // Store direction regardless of hit — same as GRCA_CUDA.cu's output.
+    // Store direction regardless of hit — same as IRCA_CUDA.cu's output.
     params.directions[rayId] = dir;
 
     // Payload word 0 carries the hit distance as raw float bits.

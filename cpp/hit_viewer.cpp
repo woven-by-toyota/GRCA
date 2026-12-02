@@ -1,6 +1,6 @@
 #include "hit_viewer.h"
 #include "vk_common.h"
-#include "grca_common.h"
+#include "irca_common.h"
 #include <vulkan/vulkan.h>
 #include <GLFW/glfw3.h>
 #include <stdexcept>
@@ -421,7 +421,7 @@ void vis_set_camera(VisState* vs, const float eye[3], const float forward[3], co
 	vs->fitPending = false; // don't auto-fit over the explicit position
 }
 
-void vis_update(VisState* vs, const std::vector<GrcaHit>& hits, const RunConfig& cfg, int frame, float sim_time) {
+void vis_update(VisState* vs, const std::vector<IrcaHit>& hits, const RunConfig& cfg, int frame, float sim_time) {
 	if (!vs || !vs->window || !g_vk.initialized) return;
 	if (glfwWindowShouldClose(vs->window)) return;
 	if (g_vk.extent.width == 0 || g_vk.extent.height == 0) { glfwPollEvents(); return; }

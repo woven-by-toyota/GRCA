@@ -1,5 +1,5 @@
 // =============================================================================
-// main.cpp  –  Unified GRCA entry point
+// main.cpp  –  Unified IRCA entry point
 //
 // Loads config.json, parses the scene and test batches, dispatches to each
 // backend in turn, writes per-batch CSV output, and prints timing breakdowns.
@@ -8,10 +8,10 @@
 //   { "scenes": ["scenes/default.json"], "active_tests": ["tests/rebuild.json", ...] }
 //
 // Flat config (backward-compatible):
-//   { "backend": "grca-cpu", "robots": [...], ... }
+//   { "backend": "irca-cpu", "robots": [...], ... }
 //
 // Usage:
-//   grca [config.json] [--backend grca-cpu|grca-cuda|optix|optix-crti|embree|tinybvh-cpu|tinybvh-gpu|hybrid-cpu|hybrid-gpu|all|all_t|all_h|cpu|cpu_t|cpu_h|gpu|gpu_t|gpu_h|gpu-all|bvh|bvh_t|grca|hybrid]
+//   irca [config.json] [--backend irca-cpu|irca-cuda|optix|optix-crti|embree|tinybvh-cpu|tinybvh-gpu|hybrid-cpu|hybrid-gpu|all|all_t|all_h|cpu|cpu_t|cpu_h|gpu|gpu_t|gpu_h|gpu-all|bvh|bvh_t|irca|hybrid]
 //                     [--out <prefix>] [--debug] [--refit] [--rebuild]
 //                     [--active tests[N] | tests[N]/batches[M]]
 //
@@ -22,12 +22,12 @@
 #define TINYOBJLOADER_IMPLEMENTATION
 #include "third_party/tiny_obj_loader.h"
 
-#include "include/grca_common.h"
+#include "include/irca_common.h"
 #include "cpp/cpu.h"
 
 #ifdef HAVE_CUDA
 #  include <cuda_runtime_api.h>
-#  include "cuda/grca_cuda.h"
+#  include "cuda/irca_cuda.h"
 #endif
 #ifdef HAVE_OPTIX
 #  include "optix_cuda/optix.h"
@@ -142,16 +142,16 @@ static inline float fast_rsqrt(float x) {
 }
 
 // Expand group aliases to compiled-in backend lists.
-//   all    — GRCA-CPU + GRCA-CUDA + OptiX + Embree  (no TinyBVH, no Hybrid)
-//   cpu    — GRCA-CPU + Embree                      (no TinyBVH, no Hybrid)
-//   gpu    — GRCA-CUDA + OptiX                      (no TinyBVH, no Hybrid)
+//   all    — IRCA-CPU + IRCA-CUDA + OptiX + Embree  (no TinyBVH, no Hybrid)
+//   cpu    — IRCA-CPU + Embree                      (no TinyBVH, no Hybrid)
+//   gpu    — IRCA-CUDA + OptiX                      (no TinyBVH, no Hybrid)
 //   all_t  — everything in "all" + TinyBVH-CPU + TinyBVH-GPU
-//   cpu_t  — GRCA-CPU + Embree + TinyBVH-CPU
-//   gpu_t  — GRCA-CUDA + OptiX + TinyBVH-GPU
+//   cpu_t  — IRCA-CPU + Embree + TinyBVH-CPU
+//   gpu_t  — IRCA-CUDA + OptiX + TinyBVH-GPU
 //   bvh    — Embree + OptiX
 //   bvh_t  — Embree + OptiX + TinyBVH-CPU + TinyBVH-GPU
-//   grca    — GRCA-CPU + GRCA-CUDA
-//   gpu-all — GRCA-CUDA + OptiX + OptiX-CRTI
+//   irca    — IRCA-CPU + IRCA-CUDA
+//   gpu-all — IRCA-CUDA + OptiX + OptiX-CRTI
 //   all_h  — everything in "all" + Hybrid-CPU + Hybrid-GPU
 //   cpu_h  — everything in "cpu" + Hybrid-CPU
 //   gpu_h  — everything in "gpu" + Hybrid-GPU
@@ -159,7 +159,7 @@ static inline float fast_rsqrt(float x) {
 static std::vector<std::string> expand_backends(const std::string& backend) {
     if (backend != "all"   && backend != "cpu"   && backend != "gpu"   &&
         backend != "all_t" && backend != "cpu_t" && backend != "gpu_t" &&
-        backend != "bvh"   && backend != "bvh_t" && backend != "grca"   &&
+        backend != "bvh"   && backend != "bvh_t" && backend != "irca"   &&
         backend != "gpu-all" &&
         backend != "all_h" && backend != "cpu_h" && backend != "gpu_h" &&
         backend != "hybrid")
@@ -172,7 +172,7 @@ static std::vector<std::string> expand_backends(const std::string& backend) {
     bool want_tbvh_cpu   = (backend == "all_t" || backend == "cpu_t" || backend == "bvh_t");
     bool want_tbvh_gpu   = (backend == "all_t" || backend == "gpu_t" || backend == "bvh_t");
     bool want_bvh        = (backend == "bvh"   || backend == "bvh_t");
-    bool want_grca        = (backend == "grca");
+    bool want_irca        = (backend == "irca");
     bool want_gpu_all    = (backend == "gpu-all");
     bool want_hybrid_cpu = (backend == "all_h" || backend == "cpu_h" || backend == "hybrid");
     bool want_hybrid_gpu = (backend == "all_h" || backend == "gpu_h" || backend == "hybrid");
@@ -183,8 +183,8 @@ static std::vector<std::string> expand_backends(const std::string& backend) {
         out.push_back("optix-crti");
 #endif
 #ifdef HAVE_CUDA
-    if (want_gpu || want_grca || want_gpu_all)
-        out.push_back("grca-cuda");
+    if (want_gpu || want_irca || want_gpu_all)
+        out.push_back("irca-cuda");
 #endif
 #if defined(HAVE_OPTIX) && defined(HAVE_CUDA)
     if (want_hybrid_gpu)
@@ -202,8 +202,8 @@ static std::vector<std::string> expand_backends(const std::string& backend) {
     if (want_tbvh_cpu)
         out.push_back("tinybvh-cpu");
 #endif
-    if (want_cpu || want_grca)
-        out.push_back("grca-cpu");
+    if (want_cpu || want_irca)
+        out.push_back("irca-cpu");
 #ifdef HAVE_EMBREE
     if (want_hybrid_cpu)
         out.push_back("hybrid-cpu");
@@ -274,8 +274,8 @@ static std::string get_gpu_vram() {
 // ---------------------------------------------------------------------------
 
 static std::string backendLabel(const RunConfig& cfg) {
-    if (cfg.backend == "grca-cuda") return "GRCA_cuda";
-    if (cfg.backend == "grca-cpu")  return "GRCA_cpu_vec" + std::to_string(cfg.grca_cpu_packet_size);
+    if (cfg.backend == "irca-cuda") return "IRCA_cuda";
+    if (cfg.backend == "irca-cpu")  return "IRCA_cpu_vec" + std::to_string(cfg.irca_cpu_packet_size);
     if (cfg.backend == "optix" || cfg.backend == "optix-crti") {
         int n = cfg.optix_rebuild_after_frames;
         std::string mode = (n > 0) ? "pr" + std::to_string(n) : (n == 0 ? "rb" : "rf");
@@ -301,18 +301,18 @@ static std::string backendLabel(const RunConfig& cfg) {
     }
     if (cfg.backend == "hybrid-cpu") {
         // Embree BVH is always forced to refit mode (-1) for static geometry.
-        return "Hybrid_cpu_Embree_vec" + std::to_string(cfg.embree_packet_size) + "_rf_GRCA_vec" + std::to_string(cfg.grca_cpu_packet_size);
+        return "Hybrid_cpu_Embree_vec" + std::to_string(cfg.embree_packet_size) + "_rf_IRCA_vec" + std::to_string(cfg.irca_cpu_packet_size);
     }
     if (cfg.backend == "hybrid-gpu") {
         // OptiX AS is always forced to refit mode (-1) for static geometry.
-        return "Hybrid_gpu_Optix_rf_GRCA_cuda";
+        return "Hybrid_gpu_Optix_rf_IRCA_cuda";
     }
     return cfg.backend;
 }
 
 static std::string backendApiLabel(const RunConfig& cfg) {
-    if (cfg.backend == "grca-cuda")     return "GRCA_cuda";
-    if (cfg.backend == "grca-cpu")      return "GRCA_cpu";
+    if (cfg.backend == "irca-cuda")     return "IRCA_cuda";
+    if (cfg.backend == "irca-cpu")      return "IRCA_cpu";
     if (cfg.backend == "optix")        return "Optix";
     if (cfg.backend == "optix-crti")   return "Optix_crti";
     if (cfg.backend == "embree")       return "Embree";
@@ -982,7 +982,7 @@ static std::vector<Tri3> loadOBJ(const std::string& path,
 // CSV writer
 // ---------------------------------------------------------------------------
 
-static void writeCSV(const std::string& path, const std::vector<GrcaHit>& hits,
+static void writeCSV(const std::string& path, const std::vector<IrcaHit>& hits,
                      const std::vector<int>& ro_ids, const std::vector<int>& li_ids) {
     FILE* fp = fopen(path.c_str(), "w");
     if (!fp) throw std::runtime_error("Cannot open output file: " + path);
@@ -1004,7 +1004,7 @@ static void printTimings(int runIdx, int batchIdx,
                         size_t staticTris, size_t dynTris, const FrameTimings& t,
                         const std::string& sessionLabel) {
     const std::string& backend = cfg.backend;
-    bool isCpuBackend = (backend == "grca-cpu" || backend == "embree" || backend == "tinybvh-cpu"
+    bool isCpuBackend = (backend == "irca-cpu" || backend == "embree" || backend == "tinybvh-cpu"
                          || backend == "hybrid-cpu");
     double traceMs  = isCpuBackend ? t.ms_trace_cpu : t.ms_trace_gpu;
     const char* traceTag = isCpuBackend ? "cpu" : "gpu";
@@ -1015,7 +1015,7 @@ static void printTimings(int runIdx, int batchIdx,
     if (t.ms_bvh_refit_gpu   > 0) fprintf(stderr, "  BVH Refit:       %8.2f ms  (gpu)\n",  t.ms_bvh_refit_gpu);
     if (t.ms_bvh_rebuild_cpu > 0) fprintf(stderr, "  BVH Rebuild:     %8.2f ms  (cpu)\n",  t.ms_bvh_rebuild_cpu);
     if (t.ms_bvh_refit_cpu   > 0) fprintf(stderr, "  BVH Refit:       %8.2f ms  (cpu)\n",  t.ms_bvh_refit_cpu);
-    if (backend != "grca-cpu")     fprintf(stderr, "  Trace:           %8.2f ms  (%s)\n",   traceMs, traceTag);
+    if (backend != "irca-cpu")     fprintf(stderr, "  Trace:           %8.2f ms  (%s)\n",   traceMs, traceTag);
     if (t.ms_sync_readback > 0) fprintf(stderr, "  CPU-GPU sync:    %8.2f ms  (cpu)\n",    t.ms_sync_readback);
     if (t.ms_readback_cpu  > 0) fprintf(stderr, "  Readback:        %8.2f ms  (cpu, %.2f MB)\n", t.ms_readback_cpu, t.mb_readback);
     if (t.ms_fillhits      > 0) fprintf(stderr, "  Hit fill:        %8.2f ms  (cpu)\n",    t.ms_fillhits);
@@ -1240,7 +1240,7 @@ int main(int argc, char** argv)
         f >> j;
     } catch (const std::exception& e) {
         std::cerr << "Error: " << e.what() << "\n\n"
-                  << "Usage: grca [benchmark_config.json] [--backend grca-cpu|grca-cuda|optix|optix-crti|embree|tinybvh-cpu|tinybvh-gpu|hybrid-cpu|hybrid-gpu|all|all_t|all_h|cpu|cpu_t|cpu_h|gpu|gpu_t|gpu_h|gpu-all|bvh|bvh_t|grca|hybrid]\n"
+                  << "Usage: irca [benchmark_config.json] [--backend irca-cpu|irca-cuda|optix|optix-crti|embree|tinybvh-cpu|tinybvh-gpu|hybrid-cpu|hybrid-gpu|all|all_t|all_h|cpu|cpu_t|cpu_h|gpu|gpu_t|gpu_h|gpu-all|bvh|bvh_t|irca|hybrid]\n"
                   << "           [--out <prefix>] [--debug] [--refit] [--rebuild]\n"
                   << "           [--active tests[N] | tests[N]/batches[M]]\n";
         return 1;
@@ -1918,7 +1918,7 @@ int main(int argc, char** argv)
 
         // Determine backend(s) for this batch
         std::string batch_backend = cli_backend.empty()
-            ? (batch_j.contains("backend") ? batch_j["backend"].get<std::string>() : "grca-cpu")
+            ? (batch_j.contains("backend") ? batch_j["backend"].get<std::string>() : "irca-cpu")
             : cli_backend;
         auto backends = expand_backends(batch_backend);
         if (backends.empty()) {
@@ -1947,7 +1947,7 @@ int main(int argc, char** argv)
                     fprintf(stderr,
                             "[ERROR] Multi-backend group cannot run: all record frame counts are -1 — "
                             "the first backend would run indefinitely and the rest would never execute.\n"
-                            "        Please select a dedicated backend: grca-cpu, grca-cuda, optix, optix-crti, embree, tinybvh-cpu, tinybvh-gpu, hybrid-cpu, hybrid-gpu.\n");
+                            "        Please select a dedicated backend: irca-cpu, irca-cuda, optix, optix-crti, embree, tinybvh-cpu, tinybvh-gpu, hybrid-cpu, hybrid-gpu.\n");
                     continue;
                 }
                 fprintf(stderr, "[INFO] All record frame counts are -1 — running indefinitely. Press Ctrl+C to stop.\n");
@@ -2014,12 +2014,12 @@ int main(int argc, char** argv)
             if (cli_refit)   { cfg.optix_rebuild_after_frames = -1; cfg.embree_rebuild_after_frames = -1; cfg.tinybvh_cpu_rebuild_after_frames = -1; cfg.tinybvh_gpu_rebuild_after_frames = -1; }
             if (cli_rebuild) { cfg.optix_rebuild_after_frames =  0; cfg.embree_rebuild_after_frames =  0; cfg.tinybvh_cpu_rebuild_after_frames =  0; cfg.tinybvh_gpu_rebuild_after_frames =  0; }
 
-            // GRCA-CPU packet size
-            if (be == "grca-cpu" && cur_run_j.contains("cpu")) {
+            // IRCA-CPU packet size
+            if (be == "irca-cpu" && cur_run_j.contains("cpu")) {
                 const auto& gj = cur_run_j["cpu"];
                 if (gj.contains("packet_size")) {
                     int ps = gj["packet_size"].get<int>();
-                    if (ps == 1 || ps == 4 || ps == 8 || ps == 16) cfg.grca_cpu_packet_size = ps;
+                    if (ps == 1 || ps == 4 || ps == 8 || ps == 16) cfg.irca_cpu_packet_size = ps;
                 }
                 if (gj.contains("sat_max_sweep_diff"))   cfg.cpu_sat_max_sweep_diff   = gj["sat_max_sweep_diff"].get<int>();
                 if (gj.contains("sat_max_channel_diff")) cfg.cpu_sat_max_channel_diff  = gj["sat_max_channel_diff"].get<int>();
@@ -2255,7 +2255,7 @@ int main(int argc, char** argv)
             double prev_frame_real_time = -1.0;
             int frame = 0;
             float sim_time = 0.0f;
-            std::vector<GrcaHit> latest_hits;
+            std::vector<IrcaHit> latest_hits;
             int   last_vis_frame = 0;
             float last_vis_sim_time = 0.0f;
             auto next_sim_wall_time = clk::now();
@@ -2327,27 +2327,27 @@ int main(int argc, char** argv)
             // ------------------------------------------------------------------
             // Backend init (after pre-teleport so BVH sees randomised positions)
             // ------------------------------------------------------------------
-            if (be == "grca-cpu") {
+            if (be == "irca-cpu") {
                 FrameTimings initT = {};
-                cpuState = init_cpu(cfg, "grca-cpu", initT);
+                cpuState = init_cpu(cfg, "irca-cpu", initT);
                 if (!cpuState) { fprintf(stderr, "init_cpu failed\n"); continue; }
                 perf_init_cpu_ms = initT.ms_init_cpu;
-                fprintf(stderr, "--- GRCA_CPU init timings ---\n");
+                fprintf(stderr, "--- IRCA_CPU init timings ---\n");
                 printTimings(runIdx, batchIdx, cfg, totalRays, static_tris.size(), init_tris.size() - static_tris.size(), initT, session_label);
             }
 #ifdef HAVE_CUDA
             size_t vram_before_init = 0, vram_total_gpu = 0;
-            if (be == "grca-cuda" || be == "optix" || be == "optix-crti") {
+            if (be == "irca-cuda" || be == "optix" || be == "optix-crti") {
                 size_t f = 0;
                 cudaMemGetInfo(&f, &vram_total_gpu);
                 vram_before_init = vram_total_gpu - f;
             }
-            if (be == "grca-cuda") {
+            if (be == "irca-cuda") {
                 FrameTimings initT = {};
                 cudaState = init_cuda(cfg, init_tris, static_tris.size(), initT);
                 if (!cudaState) { fprintf(stderr, "init_cuda failed\n"); continue; }
                 perf_init_cpu_ms = initT.ms_init_cpu;
-                fprintf(stderr, "--- GRCA CUDA init timings ---\n");
+                fprintf(stderr, "--- IRCA CUDA init timings ---\n");
                 printTimings(runIdx, batchIdx, cfg, totalRays, static_tris.size(), init_tris.size() - static_tris.size(), initT, session_label);
             }
 #endif
@@ -2362,7 +2362,7 @@ int main(int argc, char** argv)
             }
 #endif
 #ifdef HAVE_CUDA
-            if ((be == "grca-cuda" || be == "optix" || be == "optix-crti") && vram_total_gpu > 0) {
+            if ((be == "irca-cuda" || be == "optix" || be == "optix-crti") && vram_total_gpu > 0) {
                 size_t curFree = 0, curTotal = 0;
                 cudaMemGetInfo(&curFree, &curTotal);
                 double persistMB = (double)(curTotal - curFree) / (1024.0 * 1024.0);
@@ -2483,7 +2483,7 @@ int main(int argc, char** argv)
 
                 // Auto-quit
                 if (max_record_frames > -1 && frame >= max_record_frames) {
-                    fprintf(stdout, "[GRCA] Reached max_record_frames=%d. Exiting.\n", max_record_frames);
+                    fprintf(stdout, "[IRCA] Reached max_record_frames=%d. Exiting.\n", max_record_frames);
                     break;
                 }
 
@@ -2944,12 +2944,12 @@ int main(int argc, char** argv)
                 // Backend dispatch
                 // ------------------------------------------------------------------
                 FrameTimings t = {};
-                std::vector<GrcaHit> hits;
+                std::vector<IrcaHit> hits;
                 auto tSim = clk::now();
 
-                if      (be == "grca-cpu") run_cpu_frame(cpuState, cfg, tris, hits, t);
+                if      (be == "irca-cpu") run_cpu_frame(cpuState, cfg, tris, hits, t);
 #ifdef HAVE_CUDA
-                else if (be == "grca-cuda") run_cuda_frame(cudaState, cfg, tris, hits, t);
+                else if (be == "irca-cuda") run_cuda_frame(cudaState, cfg, tris, hits, t);
 #endif
 #ifdef HAVE_OPTIX
                 else if (be == "optix" || be == "optix-crti") run_optix_frame(optixState, cfg, tris, hits, t);
@@ -2989,7 +2989,7 @@ int main(int argc, char** argv)
                             dists.clear();
                             size_t iDown = off, iUp = off;
                             for (size_t k = off; k < off + n; ++k) {
-                                const GrcaHit& h = hits[k];
+                                const IrcaHit& h = hits[k];
                                 if (h.dist > 0.f && h.dist < lc.range_max * 0.9999f) dists.push_back(h.dist);
                                 if (h.dy < hits[iDown].dy) iDown = k;
                                 if (h.dy > hits[iUp].dy)   iUp   = k;
@@ -3115,16 +3115,16 @@ int main(int argc, char** argv)
                         }
                         applied_mesh_mode = cfg.mesh_vis_on;
                     }
-                    // Heat map: recolour every triangle by the rays GRCA tested against it this frame.
+                    // Heat map: recolour every triangle by the rays IRCA tested against it this frame.
                     const std::vector<uint32_t>* heat_work = nullptr;
                     if (cfg.mesh_vis_on == MESH_VIS_HEAT) {
-                        if (be == "grca-cpu") heat_work = &cpu_tri_work(cpuState);
+                        if (be == "irca-cpu") heat_work = &cpu_tri_work(cpuState);
 #ifdef HAVE_CUDA
-                        else if (be == "grca-cuda") heat_work = &cuda_tri_work(cudaState);
+                        else if (be == "irca-cuda") heat_work = &cuda_tri_work(cudaState);
 #endif
                         if (heat_work && heat_work->size() != tris.size()) heat_work = nullptr;
                         if (!heat_work && !heat_warned) {
-                            fprintf(stderr, "[heat] mesh_vis_on=4 needs backend grca-cpu or grca-cuda; "
+                            fprintf(stderr, "[heat] mesh_vis_on=4 needs backend irca-cpu or irca-cuda; "
                                             "'%s' keeps the default colours\n", be.c_str());
                             heat_warned = true;
                         }
@@ -3305,7 +3305,7 @@ int main(int argc, char** argv)
                 sim_time += capture_dt;
                 { double r = get_process_ram_mb(); if (r > batch_max_ram_mb) batch_max_ram_mb = r; }
 #ifdef HAVE_CUDA
-                if ((be == "grca-cuda" || be == "optix" || be == "optix-crti" || be == "hybrid-gpu") && vram_total_gpu > 0) {
+                if ((be == "irca-cuda" || be == "optix" || be == "optix-crti" || be == "hybrid-gpu") && vram_total_gpu > 0) {
                     size_t curFree2 = 0, curTotal2 = 0;
                     cudaMemGetInfo(&curFree2, &curTotal2);
                     size_t used = curTotal2 - curFree2;
@@ -3326,7 +3326,7 @@ int main(int argc, char** argv)
             {
                 bool has_bat = bat_max >= 0;
 #ifdef HAVE_CUDA
-                bool has_vram = (be == "grca-cuda" || be == "optix" || be == "hybrid-gpu") && batch_max_vram > 0;
+                bool has_vram = (be == "irca-cuda" || be == "optix" || be == "hybrid-gpu") && batch_max_vram > 0;
 #else
                 bool has_vram = false;
 #endif
@@ -3336,10 +3336,10 @@ int main(int argc, char** argv)
                     FILE* rf = fopen(info_txt.c_str(), "w");
                     if (rf) {
                         fprintf(rf, "backend:    %s\n\n", be.c_str());
-                        if (be == "grca-cuda" || be == "grca" || be == "hybrid-gpu") {
+                        if (be == "irca-cuda" || be == "irca" || be == "hybrid-gpu") {
                             fprintf(rf, "sat_max_sweep_diff:   %d\n", cfg.cuda_sat_max_sweep_diff);
                             fprintf(rf, "sat_max_channel_diff: %d\n\n", cfg.cuda_sat_max_channel_diff);
-                        } else if (be == "grca-cpu" || be == "hybrid-cpu") {
+                        } else if (be == "irca-cpu" || be == "hybrid-cpu") {
                             fprintf(rf, "sat_max_sweep_diff:   %d\n", cfg.cpu_sat_max_sweep_diff);
                             fprintf(rf, "sat_max_channel_diff: %d\n\n", cfg.cpu_sat_max_channel_diff);
                         }
@@ -3463,7 +3463,7 @@ int main(int argc, char** argv)
                 batch_results.push_back(br);
             }
 #ifdef HAVE_CUDA
-            if ((be == "grca-cuda" || be == "optix" || be == "optix-crti") && batch_max_vram > 0) {
+            if ((be == "irca-cuda" || be == "optix" || be == "optix-crti") && batch_max_vram > 0) {
                 std::string label = "run" + std::to_string(runIdx)
                                   + "/batch" + std::to_string(batchIdx)
                                   + "/" + be;

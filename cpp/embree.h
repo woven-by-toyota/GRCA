@@ -1,5 +1,5 @@
 #pragma once
-#include "../include/grca_common.h"
+#include "../include/irca_common.h"
 
 // Opaque persistent Embree state. Full definition lives in embree.cpp.
 struct EmbreeState;
@@ -20,7 +20,7 @@ EmbreeState* init_embree(const RunConfig&          cfg,
 void run_embree_frame(EmbreeState*              state,
                       const RunConfig&          cfg,
                       const std::vector<Tri3>& tris,
-                      std::vector<GrcaHit>&     hits,
+                      std::vector<IrcaHit>&     hits,
                       FrameTimings&              t);
 
 // Release all Embree resources owned by state.

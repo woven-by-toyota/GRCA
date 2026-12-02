@@ -10,7 +10,7 @@
     },
     "batches": [
         {
-            "backend": "grca-cuda",
+            "backend": "irca-cuda",
             "lidar_sim_rate": 10.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -27,7 +27,7 @@
             }
         },
         {
-            "backend": "grca-cuda",
+            "backend": "irca-cuda",
             "lidar_sim_rate": 10.0,
             "random_dynamic_test": {
                 "seed": 42,
@@ -44,7 +44,7 @@
             }
         },
         {
-            "backend": "grca-cuda",
+            "backend": "irca-cuda",
             "lidar_sim_rate": 10.0,
             "random_dynamic_test": {
                 "seed": 42,

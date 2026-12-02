@@ -70,8 +70,8 @@ _PCT_FORMATTER = matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%")
 # Fallback palette for backends not matched by name
 _COLORS_FALLBACK = ["#8172B3", "#937860", "#DA8BC3", "#8C8C8C"]
 
-# Canonical display order: optix_crti → optix → grca-cuda → hybrid-gpu → embree → grca-cpu → hybrid-cpu
-_BACKEND_ORDER = ["optix_crti", "optix", "grca_cuda", "hybrid_gpu", "embree", "grca_cpu", "hybrid_cpu"]
+# Canonical display order: optix_crti → optix → irca-cuda → hybrid-gpu → embree → irca-cpu → hybrid-cpu
+_BACKEND_ORDER = ["optix_crti", "optix", "irca_cuda", "hybrid_gpu", "embree", "irca_cpu", "hybrid_cpu"]
 
 def _backend_sort_key(name):
     lower = (name or "").lower()
@@ -85,10 +85,10 @@ def _backend_sort_key(name):
 _BACKEND_COLOR_MAP = [
     ("optix_crti", "#2ECC71"),   # bright emerald — OptiX software IS (no RT-core triangle HW)
     ("optix",      "#55A868"),   # muted green    — OptiX hardware IS
-    ("grca_cuda",   "#DD8452"),   # orangish
+    ("irca_cuda",   "#DD8452"),   # orangish
     ("hybrid_gpu", "#E8A838"),   # amber          — must precede "optix"/"embree" substrings
     ("embree",     "#4C72B0"),   # bluish
-    ("grca_cpu",    "#C44E52"),   # reddish
+    ("irca_cpu",    "#C44E52"),   # reddish
     ("hybrid_cpu", "#845D91"),   # purple         — must precede "embree" substring
 ]
 _fallback_idx = 0

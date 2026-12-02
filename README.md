@@ -1,21 +1,19 @@
-# GRCA test bed
+# [I]RCA test bed
 
-Unified multi-backend LiDAR benchmark for Ubuntu 22.04 and 24.04, used for evaluating the ray-casting acceleration algorithm (GRCA) introduced in the following paper:
-
-[GRCA: Fast Geometrically Modeled Emitter-Centric Ray-Casting Acceleration in Highly Dynamic LiDAR Simulation](https://arxiv.org/abs/2605.10457)
+Unified multi-backend LiDAR benchmark for Ubuntu 22.04 and 24.04, used for evaluating the ray-casting acceleration algorithm ([I]RCA) introduced in the accompanying paper.
 
 Qualitative results for the paper can be found at:
-[GRCA Visualization](visualization/README.md)
+[[I]RCA Visualization](visualization/README.md)
 
-The mesh files evaluated for the paper and required for this repository can be downloaded from [mesh.zip](https://zenodo.org/records/21127672/files/mesh.zip?download=1&preview=1&token=eyJhbGciOiJIUzUxMiJ9.eyJpZCI6IjI5YzJmZGE3LTBmMTgtNGE5My04Zjk2LTg4ZjZjMWNlOWU5NyIsImRhdGEiOnt9LCJyYW5kb20iOiI2ZmUwZDdmM2VmZjQ3NDY5ZjRhNGYwOTA4YzQ1YTU4YiJ9.FpqNlcQyMeOp1WrnnHrJByxI4QLbOOAKBiStKn2E-V8qkRGZTMwR9KRDHA6aZjoRqH_khanytDcUUYkHBsrDkw). Unzip and copy paste to GRCA project root:
+The mesh files evaluated for the paper and required for this repository can be downloaded from [mesh.zip](https://zenodo.org/records/21127672/files/mesh.zip?download=1&preview=1&token=eyJhbGciOiJIUzUxMiJ9.eyJpZCI6IjI5YzJmZGE3LTBmMTgtNGE5My04Zjk2LTg4ZjZjMWNlOWU5NyIsImRhdGEiOnt9LCJyYW5kb20iOiI2ZmUwZDdmM2VmZjQ3NDY5ZjRhNGYwOTA4YzQ1YTU4YiJ9.FpqNlcQyMeOp1WrnnHrJByxI4QLbOOAKBiStKn2E-V8qkRGZTMwR9KRDHA6aZjoRqH_khanytDcUUYkHBsrDkw). Unzip and copy paste to [I]RCA project root:
 
 ```bash
-cd /path/to/GRCA
+cd /path/to/IRCA
 unzip /path/to/mesh.zip
 cp -a mesh/. ./mesh/
 ```
 
-All nine backends — **GRCA-CPU**, **GRCA-CUDA**, **OptiX**, **OptiX-CRTI**, **Embree**, **TinyBVH-CPU**, **TinyBVH-GPU**, **Hybrid-CPU**, and **Hybrid-GPU** — are built from a single CMake project and driven by a single `benchmark_config.json` file.
+All nine backends — **[I]RCA-CPU**, **[I]RCA-CUDA**, **OptiX**, **OptiX-CRTI**, **Embree**, **TinyBVH-CPU**, **TinyBVH-GPU**, **Hybrid-CPU**, and **Hybrid-GPU** — are built from a single CMake project and driven by a single `benchmark_config.json` file.
 
 ---
 
@@ -111,9 +109,9 @@ Key build flags:
 |------|-------|--------|
 | `EMBREE_TASKING_SYSTEM` | `INTERNAL` | Removes TBB dependency and scheduler overhead |
 | `EMBREE_RAY_PACKETS` | `ON` | Enables 4/8/16-wide SIMD packet kernels |
-| `EMBREE_BACKFACE_CULLING` | `ON` | Rejects back-facing triangles; all GRCA meshes are outward-facing |
-| `EMBREE_FILTER_FUNCTION` | `OFF` | GRCA does not use intersection filters |
-| `EMBREE_IGNORE_INVALID_RAYS` | `OFF` | GRCA guarantees well-formed rays |
+| `EMBREE_BACKFACE_CULLING` | `ON` | Rejects back-facing triangles; all [I]RCA meshes are outward-facing |
+| `EMBREE_FILTER_FUNCTION` | `OFF` | [I]RCA does not use intersection filters |
+| `EMBREE_IGNORE_INVALID_RAYS` | `OFF` | [I]RCA guarantees well-formed rays |
 | `EMBREE_GEOMETRY_TRIANGLE` | `ON` | Only geometry type used |
 | `EMBREE_STATIC_LIB` | `ON` | Eliminates PLT/GOT indirection on every `rtcIntersect` call |
 
@@ -140,30 +138,30 @@ pip install matplotlib numpy
 ## Build
 
 ```bash
-cd path/to/GRCA
+cd path/to/IRCA
 make        # builds all backends and shaders
 make clean  # removes files under build/
 ```
 
-> Always run `grca` from the **project root**, not from inside `build/`.
+> Always run `irca` from the **project root**, not from inside `build/`.
 
 The configure step prints which backends were detected (`CMakeLists.txt`; the build type defaults to `Release`):
 ```
--- === GRCA build configuration ===
+-- === IRCA build configuration ===
 --   Build type : Release
 --   CPU backend: ON (always)
 --   CUDA backend: TRUE
 --   OptiX backend: TRUE
 --   Embree backend: TRUE
 --   TinyBVH CPU+GPU backend: TRUE
---   Hybrid-CPU backend (Embree+GRCA): TRUE
---   Hybrid-GPU backend (OptiX+GRCA): ON
+--   Hybrid-CPU backend (Embree+IRCA): TRUE
+--   Hybrid-GPU backend (OptiX+IRCA): ON
 --   Visualiser (GLFW): ON (always)
 -- ================================
 ```
 
 Binaries in `build/`:
-- `grca`           — main benchmark
+- `irca`           — main benchmark
 - `compare_csv`   — CSV comparison utility
 - `csv_viewer`    — Vulkan hit-point visualizer
 
@@ -179,7 +177,7 @@ The full config reference — file structure, every field, and the main-suite te
 
 ```bash
 cp presets/benchmark_config_3080ti_main_suite.json benchmark_config.json
-./build/grca
+./build/irca
 ```
 
 | Preset | Paper experiment |
@@ -203,7 +201,7 @@ cp presets/benchmark_config_3080ti_main_suite.json benchmark_config.json
 
 `benchmark_config_3080ti_compact_cost.json` (the `_compact` main-suite tests; Power Plant, 30 dyn, Ω = 8) is included for completeness but is not reported in the paper.
 
-`benchmark_config_static_heat_map.json` is not a benchmark: it opens the Hit Viewer in heat-map mode (`mesh_vis_on: 4`, `configs/tests/static_visual_heat.json`) on a static Power Plant scene with GRCA-CUDA, colouring every triangle by the rays GRCA tested against it (gray = culled). It runs until the window is closed; press `I` to save the view as a PNG together with its colour bar and scale. The window is 1220 × 1000 (`vis_window_size`); camera, LiDAR and scene are set as in any other config (see [Visualizer fields](docs/configuration.md) and [Tools](docs/tools.md)).
+`benchmark_config_static_heat_map.json` is not a benchmark: it opens the Hit Viewer in heat-map mode (`mesh_vis_on: 4`, `configs/tests/static_visual_heat.json`) on a static Power Plant scene with [I]RCA-CUDA, colouring every triangle by the rays [I]RCA tested against it (gray = culled). It runs until the window is closed; press `I` to save the view as a PNG together with its colour bar and scale. The window is 1220 × 1000 (`vis_window_size`); camera, LiDAR and scene are set as in any other config (see [Visualizer fields](docs/configuration.md) and [Tools](docs/tools.md)).
 
 The `benchmark_config_vis_*.json` presets render figures with scripted shots (`vis_shots`) and quit on their own; images go to the run's batch folder:
 - `benchmark_config_vis_teaser_<Scene>.json` (one per main-suite scene): one LiDAR in a cluttered spot, four images from the same camera — plain scene (white triangles, black 1 px edges), heat map, rainbow depth points, grayscale depth points. The LiDAR range is chosen per spot for the clearest image (`configs/robots/vis_teaser_robot*.json`): 200 m for Rungholt, Vokselia and Power Plant, 50 m for Emerald Square and Bistro, 10 m for San Miguel. The camera field of view (`w_cam_fov`) is 90° for Power Plant and Bistro and the default 45° for the others.
@@ -241,18 +239,18 @@ Notes on what the presets run:
 
 | Command | Action |
 |---------|--------|
-| `make run` | Run `benchmark_config.json` in benchmark mode: sets the performance governor, disables turbo boost (both via `sudo`), and pins `grca` to core 0 |
+| `make run` | Run `benchmark_config.json` in benchmark mode: sets the performance governor, disables turbo boost (both via `sudo`), and pins `irca` to core 0 |
 | `make run-csv-viewer <file>` | Vulkan CSV visualizer |
 | `make run-csv-compare ...` | Compare two or more CSV files |
 
 Command-line options (see [Backend aliases](docs/backends.md#backend-aliases) for group aliases):
 ```bash
-./build/grca --backend grca-cuda                          # override the backend of every batch
-./build/grca --backend all_t
-./build/grca my_benchmark_config.json --active tests[1]/batches[0]
-./build/grca --refit                                      # force bvh_rebuild_after_frames = -1 for all BVH backends
-./build/grca --rebuild                                    # force bvh_rebuild_after_frames = 0 for all BVH backends
-./build/grca --debug                                      # same as cuda.debug = true
+./build/irca --backend irca-cuda                          # override the backend of every batch
+./build/irca --backend all_t
+./build/irca my_benchmark_config.json --active tests[1]/batches[0]
+./build/irca --refit                                      # force bvh_rebuild_after_frames = -1 for all BVH backends
+./build/irca --rebuild                                    # force bvh_rebuild_after_frames = 0 for all BVH backends
+./build/irca --debug                                      # same as cuda.debug = true
 ```
 
 ---
@@ -267,18 +265,18 @@ With all angles zero: forward = (0,0,1), up = (0,1,0), right = (1,0,0).
 
 ## Unity CPU Version
 
-`cs/GRCA_CPU.cs` is a standalone C# version of GRCA-CPU for Unity. It reads keys through the Input System package.
+`cs/IRCA_CPU.cs` is a standalone C# version of [I]RCA-CPU for Unity. It reads keys through the Input System package.
 
 1. Install [Unity Hub](https://docs.unity3d.com/hub/manual/InstallHub.html#install-hub-linux), and add the Input System package to the project if it doesn't have it yet
-2. Copy `cs/GRCA_CPU.cs` into the Assets folder
+2. Copy `cs/IRCA_CPU.cs` into the Assets folder
 3. Hierarchy → right-click → `Create Empty`
-4. Select the GameObject → Inspector → `Add Component` → `GRCA_CPU`
+4. Select the GameObject → Inspector → `Add Component` → `IRCA_CPU`
 5. Set the LiDAR parameters in the Inspector (`HNumSamples`, the angle limits, and the range limits default to 0)
 6. Hierarchy → right-click → `3D Object` → `Cube`, place in front of the GameObject
 7. Press Play:
-   - `G` — run GRCA benchmark
+   - `G` — run [I]RCA benchmark
    - `H` — toggle LiDAR hit points
-   - Each `G` run writes its hits to `Assets/hits_grca.csv`, which [`csv_viewer`](docs/tools.md#csv_viewer) can display
+   - Each `G` run writes its hits to `Assets/hits_irca.csv`, which [`csv_viewer`](docs/tools.md#csv_viewer) can display
 
 ---
 
