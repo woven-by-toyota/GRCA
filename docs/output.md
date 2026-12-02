@@ -36,7 +36,7 @@ benchmark/
 │   │   ├── results_run0.png            ← cross-batch overview (only if ≥2 batches)
 │   │   ├── batch_0/
 │   │   │   ├── results_run0_batch0.csv ← per-backend perf averages
-│   │   │   ├── results_run0_batch0.png ← per-batch bar chart (+ *_anon.png copy)
+│   │   │   ├── results_run0_batch0.png ← per-batch bar chart
 │   │   │   ├── runtime_info_grca-cuda.txt    ← per-backend run info (VRAM, BAT/RTIC counters, …)
 │   │   │   ├── perf_GRCA_cuda_<ts>.csv       ← perf_<label>_<YYYYMMDD_HHMMSS>.csv
 │   │   │   └── hit_view_grca-cuda_GRCA_cuda_<ts>.csv   ← hit_view_<backend>_<label>_<ts>.csv
@@ -142,7 +142,7 @@ Hit distance mismatches near `range_max` are expected — different BVH algorith
 
 ## Plotting
 
-When the top-level `skip_plot` is `false`, the [PNG files](#png-files) are generated automatically after each batch, run, and session. Each PNG is saved twice: a normal version and a `*_anon.png` version with `GRCA` → `[I]LA` in all labels (for blind review).
+When the top-level `skip_plot` is `false`, the [PNG files](#png-files) are generated automatically after each batch, run, and session.
 
 The plotter reads `results_runN_batchM.csv` files from `run_N/batch_M/` — no intermediate aggregate CSVs are written.
 

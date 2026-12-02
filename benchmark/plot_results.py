@@ -33,70 +33,13 @@ except ImportError:
 
 
 # ---------------------------------------------------------------------------
-# Dual-save helper  (normal + anonymous "[I]LA" version)
+# Save helper
 # ---------------------------------------------------------------------------
 
-def _anon(s):
-    return s.replace("GRCA", "[I]LA")
-
-
-def _save_dual(fig, path, **kwargs):
-    """Save fig as *path* (normal) and *path_stem*_anon.png ([I]LA labels).
-    Backend/api labels (GRCA_cuda, GRCA_cpu*, …) are replaced with [I]LA_*."""
+def _save(fig, path, **kwargs):
     fig.savefig(path, **kwargs)
-    fig.canvas.draw()   # force-populate tick Text objects
-
-    restores = []   # list of zero-arg callables that undo each patch
-
-    for ax in fig.get_axes():
-        # title / axis labels — set_text() persists through savefig
-        for obj in (ax.title, ax.xaxis.label, ax.yaxis.label):
-            orig = obj.get_text()
-            if "GRCA" in orig:
-                obj.set_text(_anon(orig))
-                restores.append(lambda o=obj, v=orig: o.set_text(v))
-
-        # x-tick labels — MUST go through set_xticklabels; direct set_text()
-        # is overridden by matplotlib's FixedFormatter on the next draw/save.
-        xtl_objs = ax.get_xticklabels()
-        xtl_strs = [t.get_text() for t in xtl_objs]
-        if any("GRCA" in s for s in xtl_strs):
-            kw = dict(rotation=15, ha="right", fontsize=9)
-            ax.set_xticklabels([_anon(s) for s in xtl_strs], **kw)
-            restores.append(lambda a=ax, v=xtl_strs, k=kw: a.set_xticklabels(v, **k))
-
-        # inline texts
-        for obj in ax.texts:
-            orig = obj.get_text()
-            if "GRCA" in orig:
-                obj.set_text(_anon(orig))
-                restores.append(lambda o=obj, v=orig: o.set_text(v))
-
-        # legend
-        leg = ax.get_legend()
-        if leg:
-            for obj in leg.get_texts():
-                orig = obj.get_text()
-                if "GRCA" in orig:
-                    obj.set_text(_anon(orig))
-                    restores.append(lambda o=obj, v=orig: o.set_text(v))
-
-    # figure-level texts (suptitle etc.)
-    for obj in fig.texts:
-        orig = obj.get_text()
-        if "GRCA" in orig:
-            obj.set_text(_anon(orig))
-            restores.append(lambda o=obj, v=orig: o.set_text(v))
-
-    base, ext = os.path.splitext(path)
-    anon_path = base + "_anon" + ext
-    fig.savefig(anon_path, **kwargs)
-
-    for fn in restores:
-        fn()
-
     plt.close(fig)
-    print(f"  Saved {os.path.basename(path)}  +  {os.path.basename(anon_path)}")
+    print(f"  Saved {os.path.basename(path)}")
 
 
 # ---------------------------------------------------------------------------
@@ -458,7 +401,7 @@ def plot_batch(rows, run_idx, batch_idx, out_dir, out_path=None, title=None, ove
 
     plt.tight_layout()
     fname = out_path or os.path.join(out_dir, f"results_run{run_idx}_batch{batch_idx}.png")
-    _save_dual(plt.gcf(), fname, dpi=150, bbox_inches="tight")
+    _save(plt.gcf(), fname, dpi=150, bbox_inches="tight")
 
 
 # ---------------------------------------------------------------------------
