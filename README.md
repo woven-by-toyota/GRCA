@@ -22,6 +22,12 @@ cp -a mesh/. ./mesh/
 
 All nine backends — **GRCA-CPU**, **GRCA-CUDA**, **OptiX**, **OptiX-CRTI**, **Embree**, **TinyBVH-CPU**, **TinyBVH-GPU**, **Hybrid-CPU**, and **Hybrid-GPU** — are built from a single CMake project and driven by a single `benchmark_config.json` file.
 
+## News
+
+- **2026-11-27** — Paper v3 on [arXiv](https://arxiv.org/abs/2605.10457), with path-traced renders of all six scenes in the teaser.
+- **2026-11-13** — Ranked #1 in Performance (cs.PF) on [alphaXiv](https://www.alphaxiv.org/abs/2605.10457) among May 2026 papers ([screenshot](visualization/alphaxiv_rank_may2026.png)).
+- **2026-05-11** — First version of the paper on [arXiv](https://arxiv.org/abs/2605.10457).
+
 ---
 
 ## Table of Contents
