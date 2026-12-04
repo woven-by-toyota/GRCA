@@ -5,7 +5,9 @@
 
 Unified multi-backend LiDAR benchmark for Ubuntu 22.04 and 24.04, used for evaluating the ray-casting acceleration algorithm (GRCA) introduced in the following paper:
 
-[GRCA: Fast Geometrically Modeled Emitter-Centric Ray-Casting Acceleration in Highly Dynamic LiDAR Simulation](https://arxiv.org/abs/2605.10457)
+[GRCA: Fast Geometrically Modeled Emitter-Centric Ray-Casting Acceleration in Highly Dynamic LiDAR Simulation](https://www.alphaxiv.org/abs/2605.10457)
+
+[![First page of the GRCA paper (arXiv:2605.10457)](visualization/paper_first_page.jpg)](https://www.alphaxiv.org/pdf/2605.10457)
 
 Qualitative results for the paper can be found at:
 [GRCA Visualization](visualization/README.md)
