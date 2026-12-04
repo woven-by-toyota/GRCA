@@ -9,7 +9,6 @@ Back to the [README](../README.md).
 1. [Interactive controls (visualizer)](#interactive-controls-visualizer)
 2. [`compare_csv`](#compare_csv)
 3. [`csv_viewer`](#csv_viewer)
-4. [`poll_upload_results.py`](#poll_upload_resultspy)
 
 ## Interactive controls (visualizer)
 
@@ -65,18 +64,3 @@ Vulkan-based 3D visualizer for hit-point CSVs with the columns `dx,dy,dz,dist,hx
 make run-csv-viewer hits.csv
 ./build/csv_viewer hits.csv
 ```
-
-## `poll_upload_results.py`
-
-Watches `benchmark/` for new `.zip` files produced after each benchmark run, copies them into `results/<branch> - <short-commit>/`, and commits and pushes to the remote. Runs until stopped with Ctrl+C. Pinned to CPU core 4 so it does not interfere with the benchmark.
-
-```bash
-python3 poll_upload_results.py --interval 100 --repo .
-```
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `--interval` | `10` | Poll interval in seconds |
-| `--repo` | `.` | Path to the GRCA repo root |
-
-Start it in a separate terminal before (or during) a benchmark run. It will ignore any `.zip` files that already exist when it starts, and only commit new ones as they appear. After each commit it runs `git stash`, `git pull --rebase`, and `git stash pop` before `git push`, so it touches the working tree of the repo it runs in.

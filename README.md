@@ -298,4 +298,4 @@ With all angles zero: forward = (0,0,1), up = (0,1,0), right = (1,0,0).
 - [Configuration](docs/configuration.md) — config file structure, every field, and the main-suite test files
 - [Output](docs/output.md) — session folders, CSV columns, batch summary, and plots
 - [Backends](docs/backends.md) — backend aliases and per-backend details and labels
-- [Tools](docs/tools.md) — `compare_csv`, `csv_viewer`, the results uploader, and visualizer controls
+- [Tools](docs/tools.md) — `compare_csv`, `csv_viewer`, and visualizer controls
