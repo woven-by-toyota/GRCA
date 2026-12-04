@@ -1,4 +1,4 @@
-# GRCA test bed
+# GRCA
 
 [![arXiv](https://img.shields.io/badge/arXiv-2605.10457-b31b1b.svg)](https://arxiv.org/abs/2605.10457)
 [![alphaXiv](https://img.shields.io/badge/alphaXiv-%231%20in%20Performance%20%C2%B7%20May-e8b04b)](https://www.alphaxiv.org/abs/2605.10457)
